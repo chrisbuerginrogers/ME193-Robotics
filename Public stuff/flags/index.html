@@ -36,6 +36,7 @@ label.opt{margin-left:14px;color:var(--mut);white-space:nowrap}
 <h1>Striped flags</h1>
 <p><span id="n"></span> flags. Click a column header to sort. Stripes are listed left to right (vertical) or top to bottom (horizontal).</p>
 <p id="data"><b>Data for the transformer exercise:</b> the flags are in <a href="flags.csv">flags.csv</a> (plain CSV, 71 flags). Columns: region (EUROPE, AFRICA, ASIA, AMERICAS), country, orientation (vertical = stripes left to right, horizontal = top to bottom), real_stripes (colors in order, separated by ;), simplified (yes/no), notes. Colors are only the 7 LEGO colors: red, orange, yellow, green, blue, white, black. A flag is a sentence: REGION stripe stripe stripe END (for example EUROPE red white blue END).</p>
+<p><b>Camera version:</b> <a href="vision.html">how the camera turns a flag into color words</a> (live camera, patch grid, and how each patch picks its color).</p>
 <input id="q" placeholder="Filter by country, continent or color…"> <label class="opt"><input type="checkbox" id="col"> Remove hidden rows from the table</label> <span id="hc" class="opt"></span>
 <div class="wrap"><table><thead><tr id="hr"></tr></thead><tbody id="tb"></tbody></table></div>
 <script>
