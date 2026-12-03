@@ -160,26 +160,46 @@ def _preload():
 
 # -- connected hubs ------------------------------------------------------------------------
 _devices = []
+_claimed = set()     # ids of connected hubs already handed to a connect() call in this run
 _KINDS = {"singleMotor": ("Single Motor", "sm"), "doubleMotor": ("Double Motor", "dm"),
           "controller": ("Controller", "ctrl"), "colorSensor": ("Color Sensor", "cs")}
 
 
+def _kind(obj):
+    """'Double Motor' etc. for any legoeducation device (the library's or lelib's classes)."""
+    import legoeducation as le
+    for label, cls in (("Double Motor", le.DoubleMotor), ("Single Motor", le.SingleMotor),
+                       ("Controller", le.Controller), ("Color Sensor", le.ColorSensor)):
+        if isinstance(obj, cls):
+            return label
+    return None
+
+
 def _track_devices():
-    """Remember every lelib device that connects (from scripts, the shell or the Connect button)."""
+    """Remember every device that connects (script, shell or Connect button), and let a new
+    object share a hub that is already connected. Patching the library's base class covers
+    both `le.SingleMotor()` and lelib's `singleMotor()`."""
     import functools
-    import lelib
-    for name in _KINDS:
-        cls = getattr(lelib, name)
-        orig = cls.connect
+    from legoeducation.basic_device import _BasicDevice
+    orig = _BasicDevice.connect
 
-        @functools.wraps(orig)
-        def connect(self, *a, _orig=orig, **k):
-            result = _orig(self, *a, **k)
-            if getattr(self, "connected", False) and self not in _devices:
-                _devices.append(self)
-            return result
+    @functools.wraps(orig)
+    def connect(self, *a, **k):
+        if not getattr(self, "connected", False):
+            # A hub of this kind is already connected (Connect button, or an earlier run)
+            # and no one in this run has taken it yet: share it instead of asking again.
+            for d in _devices:
+                if _kind(d) == _kind(self) and d.connected and id(d) not in _claimed:
+                    _claimed.add(id(d))
+                    self.__dict__ = d.__dict__
+                    return
+        result = orig(self, *a, **k)
+        if getattr(self, "connected", False) and self not in _devices:
+            _devices.append(self)
+            _claimed.add(id(self))
+        return result
 
-        cls.connect = connect
+    _BasicDevice.connect = connect
 
 
 def devices():
@@ -191,7 +211,7 @@ def devices():
             continue
         battery = getattr(getattr(d, "info_device", None), "batteryLevel", None)
         label = getattr(getattr(d, "device", None), "name", "") or ""
-        rows.append([_KINDS[type(d).__name__][0], str(label), battery or None])
+        rows.append([_kind(d), str(label), battery or None])
     return json.dumps(rows)
 
 
@@ -217,6 +237,7 @@ async def connect_device(kind):
     if not device.connected:
         sys.stderr.write("No device was connected.\n")
         return
+    _claimed.discard(id(device))      # leave it free for the next script
     g[var] = device
     sys.stdout.write(f"Connected {kind} as `{var}`.\n")
 
@@ -288,6 +309,7 @@ async def run_script(src, filename, debug=False, breaks="[]", on_pause=None):
             _session = None
 
     _stop_requested = False
+    _claimed.clear()          # a new run may use the connected hubs again
     _busy += 1
     _task = asyncio.ensure_future(body())
     try:
