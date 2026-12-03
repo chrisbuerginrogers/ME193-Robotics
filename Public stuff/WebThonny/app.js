@@ -154,7 +154,7 @@ const MODE = { name: "python", version: 3, singleLineStringErrors: false };
 
 // ---------------------------------------------------------------- editor + tabs
 const editor = CodeMirror($("#editor"), {
-  mode: MODE, lineNumbers: true, gutters: ["breakpoints", "CodeMirror-linenumbers"], indentUnit: 4, smartIndent: true, matchBrackets: true,
+  inputStyle: "contenteditable", mode: MODE, lineNumbers: true, gutters: ["breakpoints", "CodeMirror-linenumbers"], indentUnit: 4, smartIndent: true, matchBrackets: true,
   autoCloseBrackets: true, styleActiveLine: true, lineWrapping: false,
   extraKeys: {
     Tab(cm) { cm.somethingSelected() ? cm.indentSelection("add") : cm.replaceSelection("    ", "end"); },
@@ -182,16 +182,6 @@ function breakLines() {
   editor.eachLine((h) => { if (editor.lineInfo(h)?.gutterMarkers?.breakpoints) out.push(editor.getLineNumber(h) + 1); });
   return out;
 }
-
-// CodeMirror types into a hidden <textarea>; tell browsers and password managers it is code, not a login
-function noAutofill(cm, label) {
-  const ta = cm.getInputField();
-  for (const [k, v] of Object.entries({
-    autocomplete: "off", autocorrect: "off", autocapitalize: "off", spellcheck: "false",
-    name: "python-code", "aria-label": label, "data-lpignore": "true", "data-1p-ignore": "true", "data-form-type": "other",
-  })) ta.setAttribute(k, v);
-}
-noAutofill(editor, "Python editor");
 
 const files = [];
 let current = null;
@@ -356,7 +346,7 @@ async function submit(text) {
 
 function setupShell() {
   shell = CodeMirror($("#shellbox"), {
-    mode: MODE, viewportMargin: Infinity, matchBrackets: true, autoCloseBrackets: true, indentUnit: 4,
+    inputStyle: "contenteditable", mode: MODE, viewportMargin: Infinity, matchBrackets: true, autoCloseBrackets: true, indentUnit: 4,
     extraKeys: {
       Enter: (cm) => submit(cm.getValue()),
       "Shift-Enter": (cm) => cm.replaceSelection("\n", "end"),
@@ -384,7 +374,6 @@ function setupShell() {
     },
   });
   shell.on("inputRead", autoComplete);
-  noAutofill(shell, "Python shell");
   shellEl.addEventListener("mousedown", (e) => {
     if (!e.target.closest("#shellin") && !getSelection().toString()) setTimeout(focusShell, 0);
   });
