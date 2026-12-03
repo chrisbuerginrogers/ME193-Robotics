@@ -44,6 +44,10 @@ serials aren't used there: the picker replaces them (the only change to `lelib.p
 `card_serial` is optional for `singleMotor` and `controller`). If a script needs a second
 picker and Chrome wants a fresh click, a small "Choose hub…" box appears.
 
+The blue **Connect** button (top right) picks a hub type, opens the Bluetooth picker and
+names the result `dm`, `sm`, `cs` or `ctrl` in the shell. Every connected hub (from the
+button or from a script) shows on the toolbar's right with its battery level.
+
 The **Examples** menu has five small programs covering the Single Motor, Double Motor,
 Color Sensor and Controller.
 

@@ -149,12 +149,76 @@ def start(out, err):
                              persistent_stream_redirection=True)
     _install_sleep()
     _preload()
+    _track_devices()
 
 
 def _preload():
     exec(PRELOAD, console.globals)
     _preloaded.clear()
     _preloaded.update(console.globals)
+
+
+# -- connected hubs ------------------------------------------------------------------------
+_devices = []
+_KINDS = {"singleMotor": ("Single Motor", "sm"), "doubleMotor": ("Double Motor", "dm"),
+          "controller": ("Controller", "ctrl"), "colorSensor": ("Color Sensor", "cs")}
+
+
+def _track_devices():
+    """Remember every lelib device that connects (from scripts, the shell or the Connect button)."""
+    import functools
+    import lelib
+    for name in _KINDS:
+        cls = getattr(lelib, name)
+        orig = cls.connect
+
+        @functools.wraps(orig)
+        def connect(self, *a, _orig=orig, **k):
+            result = _orig(self, *a, **k)
+            if getattr(self, "connected", False) and self not in _devices:
+                _devices.append(self)
+            return result
+
+        cls.connect = connect
+
+
+def devices():
+    """Connected hubs as JSON [[kind, bluetooth name, battery % or null]]."""
+    rows = []
+    for d in list(_devices):
+        if not getattr(d, "connected", False):
+            _devices.remove(d)
+            continue
+        battery = getattr(getattr(d, "info_device", None), "batteryLevel", None)
+        label = getattr(getattr(d, "device", None), "name", "") or ""
+        rows.append([_KINDS[type(d).__name__][0], str(label), battery or None])
+    return json.dumps(rows)
+
+
+async def connect_device(kind):
+    """The Connect button: make one lelib device of this kind, connect it, name it dm/sm/cs/ctrl."""
+    global _busy
+    import lelib
+    cls_name = next(k for k, (label, _) in _KINDS.items() if label == kind)
+    base = _KINDS[cls_name][1]
+    g, var, n = console.globals, base, 1
+    while var in g and getattr(g[var], "connected", False):
+        n += 1
+        var = f"{base}{n}"
+    device = getattr(lelib, cls_name)()
+    _busy += 1
+    try:
+        device.connect()
+    except BaseException as exc:
+        sys.stderr.write(f"Could not connect: {exc}\n")
+        return
+    finally:
+        _busy -= 1
+    if not device.connected:
+        sys.stderr.write("No device was connected.\n")
+        return
+    g[var] = device
+    sys.stdout.write(f"Connected {kind} as `{var}`.\n")
 
 
 def restart():

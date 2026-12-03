@@ -307,7 +307,7 @@ function setRunning(b) {
   $("#btn-debug").disabled = b || !ready;
   if (!b) {
     shell.refresh();          // it was hidden while we cleared it: repaint, or old text lingers
-    refreshVars(); focusShell(); shellEl.scrollTop = shellEl.scrollHeight;
+    refreshVars(); renderDevices(); focusShell(); shellEl.scrollTop = shellEl.scrollHeight;
   }
 }
 
@@ -475,6 +475,42 @@ async function runCurrent(debug = false) {
   setRunning(false);
 }
 
+// ---------------------------------------------------------------- connected hubs
+function renderDevices() {
+  if (!rt) return;
+  let rows = [];
+  try { rows = JSON.parse(rt.devices()); } catch { return; }
+  const box = $("#devices");
+  box.replaceChildren();
+  if (!rows.length) {
+    const n = document.createElement("span");
+    n.className = "none"; n.textContent = "No hubs connected";
+    box.append(n);
+    return;
+  }
+  for (const [kind, name, battery] of rows) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    const dot = document.createElement("span"); dot.className = "dot";
+    const label = document.createElement("b"); label.textContent = kind;
+    chip.title = name || kind;
+    const bat = document.createElement("span");
+    bat.className = "bat" + (battery != null && battery < 20 ? " low" : battery != null && battery < 50 ? " mid" : "");
+    bat.textContent = battery != null ? `🔋 ${battery}%` : "🔋 …";
+    chip.append(dot, label, bat);
+    box.append(chip);
+  }
+}
+setInterval(renderDevices, 2000);
+
+async function connectKind(kind) {
+  if (!ready || running) return;
+  setRunning(true);
+  try { await rt.connect_device(kind); } catch (e) { err(String(e) + "\n"); }
+  setRunning(false);
+  renderDevices();
+}
+
 function stopOrRestart() {
   if (!ready) return;
   if (running && rt.stop()) return;
@@ -544,8 +580,10 @@ const actions = {
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-act]");
   const ex = e.target.closest("[data-ex]");
+  const conn = e.target.closest("[data-conn]");
   document.querySelectorAll(".menu.open").forEach((m) => m.classList.remove("open"));
   if (ex) { openExample(+ex.dataset.ex); return; }
+  if (conn) { connectKind(conn.dataset.conn); return; }
   if (a) { actions[a.dataset.act]?.(); return; }
   const m = e.target.closest(".menu");
   if (m) m.classList.add("open");
