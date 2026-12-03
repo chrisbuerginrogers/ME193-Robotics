@@ -183,6 +183,16 @@ function breakLines() {
   return out;
 }
 
+// CodeMirror types into a hidden <textarea>; tell browsers and password managers it is code, not a login
+function noAutofill(cm, label) {
+  const ta = cm.getInputField();
+  for (const [k, v] of Object.entries({
+    autocomplete: "off", autocorrect: "off", autocapitalize: "off", spellcheck: "false",
+    name: "python-code", "aria-label": label, "data-lpignore": "true", "data-1p-ignore": "true", "data-form-type": "other",
+  })) ta.setAttribute(k, v);
+}
+noAutofill(editor, "Python editor");
+
 const files = [];
 let current = null;
 
@@ -374,6 +384,7 @@ function setupShell() {
     },
   });
   shell.on("inputRead", autoComplete);
+  noAutofill(shell, "Python shell");
   shellEl.addEventListener("mousedown", (e) => {
     if (!e.target.closest("#shellin") && !getSelection().toString()) setTimeout(focusShell, 0);
   });
