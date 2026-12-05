@@ -479,26 +479,50 @@ const DATA = {
         },
         {
           id: 'il3', name: 'Behavior cloning', qa: 'Imitation learning › 3',
-          def: 'The simplest form of imitation learning: treat the demonstrations as a supervised learning dataset and train a model to predict the expert’s action from the observation.',
+          def: 'The simplest form of imitation learning: treat the demonstrations as a supervised learning dataset and train a model to predict the expert’s action from the observation. Learners fall into two families: nonparametric ones that keep and consult the data, and parametric ones that fit a fixed set of weights.',
+          q: [
+            'How does behavior cloning compare to the other methods we’ve discussed (neural nets, KNN, decision trees), and how do you know which one to use?',
+            'How do you know when to use each of the learning methods?',
+          ],
           children: [
             {
-              id: 'il3a', name: 'Classic learners (KNN, trees)', qa: 'Imitation learning › 3a',
-              def: 'Simple models for behavior cloning. KNN copies the actions taken in the most similar recorded situations; decision trees learn if-then rules. They work well with a few low-dimensional sensors and are easy to inspect.',
-              q: [
-                'How is behavior cloning different from KNN?',
-                'How does behavior cloning compare to the other methods we’ve discussed (neural nets, KNN, decision trees), and how do you know which one to use?',
-                'How do you know when to use each of the learning methods?',
-                'What training methods are there besides KNN, and how do we estimate errors?',
+              id: 'il3n', name: 'Nonparametric BC', qa: 'Imitation learning › 3a',
+              def: 'Policies with no fixed set of weights to fit. They keep the demonstrations (or build a structure that grows with them) and answer by looking at the data, so they get more flexible as you record more. They are simple, quick to set up and easy to inspect, and work well with a few low-dimensional sensors, but struggle with images and other high-dimensional inputs.',
+              q: ['What training methods are there besides KNN, and how do we estimate errors?'],
+              children: [
+                {
+                  id: 'il3a', name: 'K-nearest neighbors (KNN)', qa: 'Imitation learning › 3a',
+                  def: 'Store every recorded (observation, action) pair. To act, find the k most similar recorded situations and copy or average their actions. There is no training step, but it is only as good as the distance measure (sensors on different scales need rescaling) and it slows down as the dataset grows.',
+                  q: ['How is behavior cloning different from KNN?'],
+                },
+                {
+                  id: 'il3g', name: 'K-means clustering', qa: 'Imitation learning › 3a',
+                  def: 'An unsupervised method that groups similar observations (or actions) into k clusters, each summarized by its average. It is not a policy by itself, but a building block: a robot can match its sensors to the nearest cluster and play back that cluster’s typical action, or turn continuous actions into a small set of prototypes that a policy chooses among.',
+                },
+                {
+                  id: 'il3h', name: 'Decision trees', qa: 'Imitation learning › 3a',
+                  def: 'Learn a chain of yes/no questions about the sensors, such as “is the left sensor on the line?”, that ends in an action. Each question is chosen to split the demonstrations as cleanly as possible. The result is easy to read and to check, but a single deep tree can memorize noise in the data.',
+                },
+                {
+                  id: 'il3i', name: 'Random forests', qa: 'Imitation learning › 3a',
+                  def: 'Train many decision trees, each on a random resample of the demonstrations and a random subset of the sensors, then let them vote or average their actions. The trees’ individual mistakes largely cancel, so a forest is more accurate and less prone to overfitting than one tree, at the cost of being harder to read.',
+                },
               ],
             },
             {
-              id: 'il3b', name: 'Neural networks', qa: 'Imitation learning › 3b',
-              def: 'Layers of weighted sums passed through nonlinear activation functions such as ReLU, trained by gradient descent to minimize prediction error. Depth and width set how complex a mapping they can learn; attention, the core of transformers, lets them weigh which inputs matter most.',
-              q: [
-                'How does training a neural net on behavior cloning data work? Could Claude make a visualization?',
-                'What are other types of activation layers used for? (2)',
-                'How do you choose the depth vs. width of a network for a system or application?',
-                'Can we talk about transformers (not GPT, but attention and how it works)?',
+              id: 'il3p', name: 'Parametric BC',
+              def: 'Policies with a fixed number of adjustable parameters, such as the weights of a network. Training tunes them by gradient descent to match the expert, after which the demonstrations can be thrown away and the policy is just a small, fast function. They scale to images and other rich observations, but need a model design, training time and enough data.',
+              children: [
+                {
+                  id: 'il3b', name: 'Neural networks', qa: 'Imitation learning › 3b',
+                  def: 'Layers of weighted sums passed through nonlinear activation functions such as ReLU, trained by gradient descent to minimize prediction error. Depth and width set how complex a mapping they can learn; attention, the core of transformers, lets them weigh which inputs matter most.',
+                  q: [
+                    'How does training a neural net on behavior cloning data work? Could Claude make a visualization?',
+                    'What are other types of activation layers used for? (2)',
+                    'How do you choose the depth vs. width of a network for a system or application?',
+                    'Can we talk about transformers (not GPT, but attention and how it works)?',
+                  ],
+                },
               ],
             },
             {
