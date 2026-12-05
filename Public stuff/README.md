@@ -2,6 +2,7 @@
 
 ### 👉 Click here to try it
 
+- [Robot control and learning: a family tree](https://chrisbuerginrogers.github.io/ME193-Robotics/Public%20stuff/robot-learning-map/) — an interactive map of classical control, reinforcement learning, imitation learning and perception, with definitions and the questions students asked
 - [Q-Learning Visualizer](https://chrisbuerginrogers.github.io/ME193-Robotics/Public%20stuff/QLearn/) — train a robot with Q-learning, in the browser or with the Python Q-table and neural-net dashboards
 - [Reward Lab](https://chrisbuerginrogers.github.io/ME193-Robotics/Public%20stuff/reward-lab/) — design a reward and watch where a robot gets stuck
 - [AnnaCode Builder](https://chrisbuerginrogers.github.io/ME193-Robotics/Public%20stuff/AnnaCode/) — neural networks on LEGO hardware
@@ -54,6 +55,12 @@ subset of the class repo that's meant to be shared.
   [Open it online](https://chrisbuerginrogers.github.io/ME193-Robotics/Public%20stuff/QLearn/).
   Imported from
   [ceeoinnovations/FETLab-Summer-2026](https://github.com/ceeoinnovations/FETLab-Summer-2026/tree/main/QLearn-NewActivities-PyScript).
+- [robot-learning-map/](robot-learning-map/) — "Robot control and learning: a
+  family tree", an interactive concept map of the course. Click a topic to read
+  its definition, the questions students asked about it, and related topics in
+  other branches; drag to pan, pinch or Ctrl-scroll to zoom. Covers classical
+  control, reinforcement learning, imitation learning and perception.
+  [Try it online](https://chrisbuerginrogers.github.io/ME193-Robotics/Public%20stuff/robot-learning-map/), no install needed.
 - [reward-lab/](reward-lab/) — a single-page reward-design exercise:
   a robot greedily takes the move with the best immediate reward, starting
   with "straight-line distance to the goal". Predict where it gets stuck, run
