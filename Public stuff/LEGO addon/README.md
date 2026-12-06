@@ -4,6 +4,20 @@ Lets your robot app control the LEGO Education hubs (Double Motor, Single Motor,
 
 Your app is your own code, so **your Claude does the integration**. This folder has everything it needs.
 
+## Example commands
+
+Say **LEGO** in the command so your app picks these and not a simulated drive/turn.
+
+| Say | What happens |
+|---|---|
+| `Drive the LEGO robot forward 3 steps` | Double Motor drives (1 step = half a wheel turn) |
+| `Turn the LEGO robot left 90 degrees` | Double Motor turns on the spot |
+| `Spin the LEGO motor 2 times` | Single Motor turns 2 full turns |
+| `Beep the LEGO hub` | the hub beeps |
+| `What color does the LEGO sensor see` | the color sensor's reading |
+| `What are the LEGO controller sticks doing` | both joysticks, in percent |
+| `Turn the LEGO robot left 90 degrees and then drive forward 2 steps` | two steps, one after the other |
+
 ## Do this
 
 1. **Update the firmware** of every LEGO hub you will use (LEGO Education app or Coding Canvas). The Q runs the latest `legoeducation` software; hubs with old firmware may not connect.
