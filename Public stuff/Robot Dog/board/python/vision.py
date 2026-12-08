@@ -115,6 +115,7 @@ class Vision:
             self.fps = 0.8 * self.fps + 0.2 / max(1e-3, now - last)
             last = now
             best = None
+            people = []
             self.last_raw = [(d.get("class_name"), d.get("confidence"),
                               [round(v) for v in d.get("bounding_box_xyxy", [])])
                              for d in (out or {}).get("detection", []) or []]
@@ -126,10 +127,14 @@ class Vision:
                 if (x2 - x1) / 320 < 0.08 or float(d["confidence"]) < 60:
                     continue
                 area = (x2 - x1) * (y2 - y1) / (320 * 240)
-                if best is None or area > best["area"]:
-                    best = {"x": ((x1 + x2) / 2 / 320) * 2 - 1, "h": (y2 - y1) / 240,
-                            "w": (x2 - x1) / 320,
-                            "area": area, "conf": float(d["confidence"]), "t": t_cap,
-                            "box": [round(v) for v in (x1, y1, x2, y2)]}
+                p = {"x": ((x1 + x2) / 2 / 320) * 2 - 1, "h": (y2 - y1) / 240,
+                     "w": (x2 - x1) / 320,
+                     "area": area, "conf": float(d["confidence"]), "t": t_cap,
+                     "box": [round(v) for v in (x1, y1, x2, y2)]}
+                people.append(p)
+                if best is None or area > best["area"]:     # the biggest (nearest) person
+                    best = p
+            if best is not None:
+                best["n"] = len(people)
             with self.lock:
                 self._latest = best

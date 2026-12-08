@@ -51,6 +51,7 @@ MEASURE_WORDS = {"yaw": r"yaw|heading|direction|angle|facing",
                  "roll": r"roll|tilt|angle",
                  "uptime": r"uptime|how long|running|been on",
                  "state": r"state|status|doing"}
+HEEL_INTENT = r"\bheel\b|come (here|to me|over)|over here|follow me|find me|walk up to me"
 UNSAFE = r"stairs?|edge|off the table|forever|cliff|ledge|fall|crash|into the wall|as fast as"
 FILLER_CLAUSE = (r"^(please|ok(ay)?|now|hey|hi|hello|(be a )?good (boy|dog)|rover|for me|a bit|"
                  r"quickly|again)?[\s.!?]*$")
@@ -192,6 +193,17 @@ def cascade(command, llm_raw):
     as text to display, so they don't get to overrule a refusal."""
     import planner_rules
     from validator import PlanError, validate
+    # "come here" is a heel, not a blind 2 s drive (the LLM sometimes picks
+    # forward, and the guard can't tell them apart because "come" fits both).
+    if _has(HEEL_INTENT, command) and not any(
+            s.get("skill") == "heel" for s in (llm_raw or {}).get("steps", [])):
+        rules = planner_rules.plan(command)
+        if any(s.get("skill") == "heel" for s in rules.get("steps", [])):
+            try:
+                validate(rules)
+                return check(command, rules), "rules"
+            except (PlanError, GuardRejected):
+                pass
     try:
         return check(command, llm_raw), "llm"
     except GuardRejected as e:

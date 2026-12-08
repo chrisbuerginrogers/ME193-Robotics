@@ -266,11 +266,14 @@ def sk_wait(ctx, seconds=1):
 # and a moving camera blurs, so: look -> turn to centre them -> short hop ->
 # look again. Close enough = their body fills most of the frame.
 HEEL_FOV_DEG = 60          # webcam's horizontal field of view (approx.)
-HEEL_CENTRED = 0.18        # |x| below this counts as straight ahead (x is -1..1)
+HEEL_CENTRED = 0.20        # |x| below this counts as straight ahead (x is -1..1)
 # Arrived = person's box this WIDE (fraction of frame). Height doesn't work:
 # the camera sits 1.5" off the floor tilted up, so a person 2 m away already
 # fills 92% of the frame height. Measured width: 0.30 at 1.5-2 m, 0.59 at 40-50 cm.
-HEEL_ARRIVED_W = 0.50
+HEEL_ARRIVED_W = 0.40
+HEEL_CLOSE_W = 0.28         # lost you right after seeing you this close = arrived
+                            # (camera 1.5" up only sees legs up close)
+HEEL_FINAL_CM = 85         # blind last stretch after 'close enough'
 HEEL_HOP_S = 0.6           # each forward hop (~18 cm at 30 cm/s)
 HEEL_TIMEOUT_S = 45
 HEEL_MIRROR = 1            # +1: camera image is mirrored (measured); -1 if not
@@ -290,23 +293,71 @@ def _look(ctx, wait=2.5):
     return None
 
 
+HEEL_TURN_TOL = 40          # x10 deg: heel turns finish within 4 deg (tiny turns
+                            # with the normal 1.5 deg overshot back and forth)
+HEEL_MIN_TURN = 10          # deg: smaller turns can't be done cleanly
+
+
+def _heel_turn(ctx, degrees, what):
+    """A turn that never kills heel: a timeout just means 'look again'."""
+    if abs(degrees) < HEEL_MIN_TURN:
+        degrees = HEEL_MIN_TURN if degrees > 0 else -HEEL_MIN_TURN
+    i = ctx.robot.turn_by(degrees, config.TURN_SPEED)
+    r = None
+    while r is None:
+        r = ctx.robot.result(i)
+        yield
+    if r == "timeout":
+        ctx.robot.stop()
+        ctx.log(f"heel: {what} timed out, looking again")
+    elif r != "ok":
+        raise SkillFailed(f"{what} failed ({r})")
+
+
 def sk_heel(ctx):
+    ctx.robot.set_param("turn_tol", HEEL_TURN_TOL)
+    try:
+        yield from _heel(ctx)
+    finally:
+        ctx.robot.set_param("turn_tol", 15)
+
+
+def _heel(ctx):
     if ctx.vision is None or ctx.vision.error:
         raise SkillFailed(f"I can't see: {getattr(ctx.vision, 'error', None) or 'no camera'}")
     ctx.display.show_face("excited")
+    ctx.heel_last = None
     start = time.time()
     misses = 0
+    sweep, swept = [], 0.0
+    bumped = False
     while time.time() - start < HEEL_TIMEOUT_S:
         d = yield from _look(ctx)
         ctx.log(f"heel {time.time() - start:4.1f}s: " + (
-            f"person x={d['x']:+.2f} w={d['w']:.2f} conf={d['conf']:.0f}" if d else
+            f"person x={d['x']:+.2f} w={d['w']:.2f} conf={d['conf']:.0f} of {d.get('n', 1)}" if d else
             f"nobody (fps {ctx.vision.fps:.1f})"))
         if d is None:
+            last = ctx.heel_last
+            if (misses == 0 and last and last["w"] >= HEEL_CLOSE_W
+                    and abs(last["x"]) < 0.35):
+                ctx.log("heel: lost you up close and centred -> arrived")
+                break
             misses += 1
-            if misses > 12:                       # turned all the way round: nobody
+            if misses == 1:                       # one missed frame: look again first
+                continue
+            if misses == 2:
+                # sweep: 90 deg toward where you were last seen (mirrored image:
+                # +x = Rover's left), then across to 90 deg the other way
+                side = 1 if not last or HEEL_MIRROR * last["x"] >= 0 else -1
+                sweep = [side * 30] * 3 + [-side * 30] * 6
+                swept = 0.0
+            if not sweep:                         # looked +-90 deg: give up, face front
+                if swept:
+                    yield from _heel_turn(ctx, -swept, "turning back")
                 raise SkillFailed("I couldn't find anyone")
-            i = ctx.robot.turn_by(30, config.TURN_SPEED)   # search: look around
-            yield from _wait_motion(ctx, i, "looking around")
+            step = sweep.pop(0)
+            swept += step
+            yield from _heel_turn(ctx, step, "looking around")
             continue
         misses = 0
         ctx.heel_last = d
@@ -316,24 +367,34 @@ def sk_heel(ctx):
             # The webcam image is MIRRORED: turning left moved the person
             # further left in the picture (x -0.24 -> -0.48, then lost).
             # So a person at +x is really on Rover's left -> turn left (+deg).
-            i = ctx.robot.turn_by(HEEL_MIRROR * d["x"] * HEEL_FOV_DEG / 2, config.TURN_SPEED)
-            yield from _wait_motion(ctx, i, "turning toward you")
+            yield from _heel_turn(ctx, HEEL_MIRROR * d["x"] * HEEL_FOV_DEG / 2, "turning toward you")
             continue
         i = ctx.robot.drive(config.DRIVE_SPEED, HEEL_HOP_S * 1000)
         r = None
         while r is None:
             r = ctx.robot.result(i)
             yield
-        if r == "reflex":                          # bumped into their feet: close enough
+        if r == "reflex":                          # bumped into their feet: already there
+            bumped = True
             break
         if r != "ok":
             raise SkillFailed(f"heel was interrupted ({r})")
     else:
         raise SkillFailed("it took too long to reach you")
     ctx.robot.stop()
+    if not bumped:
+        # the camera loses you / thinks it's close ~0.5 m early: finish the
+        # last bit blind, straight at where you were (the bump reflex stops it)
+        ctx.log(f"heel: final {HEEL_FINAL_CM} cm")
+        i = ctx.robot.drive(config.DRIVE_SPEED, HEEL_FINAL_CM / config.CM_PER_SECOND * 1000)
+        r = None
+        while r is None:
+            r = ctx.robot.result(i)
+            yield
+        ctx.robot.stop()
     ctx.display.show_face("heart")
-    ctx.robot.tail_wag(4, 25, 400)
-    yield from _pause(1.8)
+    ctx.robot.tail_wag(6, 30, 350)              # "I found you!" wag
+    yield from _pause(2.4)
 
 
 RUNNERS = {name: globals()["sk_" + name] for name in SKILLS}

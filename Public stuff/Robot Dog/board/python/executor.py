@@ -67,6 +67,7 @@ class Executor:
             self.gen = None
             self.index += 1
             if self.index >= len(self.steps):
+                self._happy_wag()
                 self._finish("done", f"{len(self.steps)} steps in {time.time() - self.started:.1f} s")
         except SkillFailed as e:
             self.gen = None
@@ -77,6 +78,23 @@ class Executor:
                 for t in resolve_topic(self.reply_topic):
                     self.ctx.publish(t, f"I couldn't finish: {e}.")
             self._finish("failed", str(e))
+
+    # finishing a command earns a little wag, unless the command already ended
+    # with one (wag, heel), is playing dead, or is internal like "(confused head tilt)"
+    NO_WAG_AFTER = ("wag", "heel", "play_dead")
+
+    def _happy_wag(self):
+        if self.command.startswith("(") or not self.steps:
+            return
+        if self.steps[-1]["skill"] in self.NO_WAG_AFTER:
+            return
+        moves = [s["skill"] for s in self.steps if s["skill"] not in ("send", "report", "face", "matrix_text")]
+        if moves and moves[-1] in self.NO_WAG_AFTER:
+            return
+        try:
+            self.ctx.robot.tail_wag(3, 20, 350)   # same cycle as the pet wag
+        except Exception as e:
+            self.log(f"wag failed: {e}")
 
     def _finish(self, outcome, detail):
         self.log(f"{outcome}: {self.command!r} ({detail})")
