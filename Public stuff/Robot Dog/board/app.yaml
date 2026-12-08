@@ -12,3 +12,6 @@ bricks:
       variables:
         LLAMA_ARG_CTX_SIZE: 4096     # plans are short; 16k (default) only wastes memory
         LLAMA_ARG_THREADS: 4
+  # Arduino's object detection (YOLOX-nano on the UNO Q) for the heel skill:
+  # finds the nearest "person" in the webcam image.
+  - arduino:object_detection

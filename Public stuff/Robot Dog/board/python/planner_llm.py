@@ -128,6 +128,7 @@ EXAMPLES = [
     ("turn right 60 degrees and go forward 2 seconds",
      {"steps": [{"skill": "turn", "degrees": -60}, {"skill": "forward", "seconds": 2}]}),
     ("look excited", {"steps": [{"skill": "face", "name": "excited"}]}),
+    ("Rover, heel!", {"steps": [{"skill": "heel"}]}),
     ('type "Go" on the matrix then send back on topic bob message "ok"',
      {"steps": [{"skill": "matrix_text", "text": "Go"},
                 {"skill": "send", "topic": "bob", "text": "ok"}]}),

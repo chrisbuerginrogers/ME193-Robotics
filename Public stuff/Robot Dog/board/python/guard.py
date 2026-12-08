@@ -43,6 +43,7 @@ TRIGGERS = {
     "play_dead": r"dead|bang|lie down|play",
     "chase_tail": r"chase|tail",
     "wait": r"wait|pause|seconds?|sec|moment",
+    "heel": r"heel|come|follow|find|approach|over here|to me|walk up",
 }
 REPLY_WORDS = TRIGGERS["send"]
 MEASURE_WORDS = {"yaw": r"yaw|heading|direction|angle|facing",

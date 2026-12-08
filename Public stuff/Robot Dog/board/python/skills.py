@@ -74,6 +74,8 @@ SKILLS = {
     "play_dead": {"desc": "flop over and play dead",
                   "args": {"seconds": (("float", 1, 10), 3)}, "secs": None},
     "chase_tail": {"desc": "spin around chasing its tail", "args": {}, "secs": 5},
+    "heel": {"desc": "find the nearest person with the camera and walk up to them",
+             "args": {}, "secs": 45},
     "wait": {"desc": "pause",
              "args": {"seconds": (("float", 0.1, 10), 1)}, "secs": None},
 }
@@ -107,6 +109,9 @@ class Context:
         self.measured = {}              # report() fills, send() empties
         self.sent_any = False
         self.doing = ""
+        self.vision = None              # vision.Vision on the board
+        self.heel_last = None
+        self.log = print                # main.py swaps in the app logger
 
     def measure(self, what):
         s = self.robot.snapshot()
@@ -254,6 +259,81 @@ def sk_chase_tail(ctx):
 
 def sk_wait(ctx, seconds=1):
     yield from _pause(seconds)
+
+
+# ---- heel: find a person and walk up to them --------------------------------
+# Stop-and-look: the detector manages a few frames per second on this CPU
+# and a moving camera blurs, so: look -> turn to centre them -> short hop ->
+# look again. Close enough = their body fills most of the frame.
+HEEL_FOV_DEG = 60          # webcam's horizontal field of view (approx.)
+HEEL_CENTRED = 0.18        # |x| below this counts as straight ahead (x is -1..1)
+# Arrived = person's box this WIDE (fraction of frame). Height doesn't work:
+# the camera sits 1.5" off the floor tilted up, so a person 2 m away already
+# fills 92% of the frame height. Measured width: 0.30 at 1.5-2 m, 0.59 at 40-50 cm.
+HEEL_ARRIVED_W = 0.50
+HEEL_HOP_S = 0.6           # each forward hop (~18 cm at 30 cm/s)
+HEEL_TIMEOUT_S = 45
+HEEL_MIRROR = 1            # +1: camera image is mirrored (measured); -1 if not
+
+
+def _look(ctx, wait=2.5):
+    """Hold still briefly and return a fresh person detection (or None)."""
+    t0 = time.time()
+    while time.time() - t0 < wait:
+        ctx.vision.want(2.0)
+        # t = when the photo was taken; detection itself takes ~0.7 s, so allow
+        # 2 s of age. The t0 check is what guarantees a post-turn photo.
+        d = ctx.vision.latest(max_age=2.0)
+        if d and d["t"] > t0 + 0.15:      # a frame taken after we stopped moving
+            return d
+        yield
+    return None
+
+
+def sk_heel(ctx):
+    if ctx.vision is None or ctx.vision.error:
+        raise SkillFailed(f"I can't see: {getattr(ctx.vision, 'error', None) or 'no camera'}")
+    ctx.display.show_face("excited")
+    start = time.time()
+    misses = 0
+    while time.time() - start < HEEL_TIMEOUT_S:
+        d = yield from _look(ctx)
+        ctx.log(f"heel {time.time() - start:4.1f}s: " + (
+            f"person x={d['x']:+.2f} w={d['w']:.2f} conf={d['conf']:.0f}" if d else
+            f"nobody (fps {ctx.vision.fps:.1f})"))
+        if d is None:
+            misses += 1
+            if misses > 12:                       # turned all the way round: nobody
+                raise SkillFailed("I couldn't find anyone")
+            i = ctx.robot.turn_by(30, config.TURN_SPEED)   # search: look around
+            yield from _wait_motion(ctx, i, "looking around")
+            continue
+        misses = 0
+        ctx.heel_last = d
+        if d["w"] >= HEEL_ARRIVED_W:
+            break
+        if abs(d["x"]) > HEEL_CENTRED:
+            # The webcam image is MIRRORED: turning left moved the person
+            # further left in the picture (x -0.24 -> -0.48, then lost).
+            # So a person at +x is really on Rover's left -> turn left (+deg).
+            i = ctx.robot.turn_by(HEEL_MIRROR * d["x"] * HEEL_FOV_DEG / 2, config.TURN_SPEED)
+            yield from _wait_motion(ctx, i, "turning toward you")
+            continue
+        i = ctx.robot.drive(config.DRIVE_SPEED, HEEL_HOP_S * 1000)
+        r = None
+        while r is None:
+            r = ctx.robot.result(i)
+            yield
+        if r == "reflex":                          # bumped into their feet: close enough
+            break
+        if r != "ok":
+            raise SkillFailed(f"heel was interrupted ({r})")
+    else:
+        raise SkillFailed("it took too long to reach you")
+    ctx.robot.stop()
+    ctx.display.show_face("heart")
+    ctx.robot.tail_wag(4, 25, 400)
+    yield from _pause(1.8)
 
 
 RUNNERS = {name: globals()["sk_" + name] for name in SKILLS}

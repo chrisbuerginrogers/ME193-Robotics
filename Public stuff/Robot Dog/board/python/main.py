@@ -83,6 +83,10 @@ class Dog:
         self.started = time.time()
         self.display = Display(robot)
         self.ctx = Context(robot, self.display, self.publish, self.started)
+        self.ctx.log = log
+        if ON_BOARD:
+            from vision import Vision
+            self.ctx.vision = Vision(log=log)
         self.executor = Executor(self.ctx, log=log)
         self.queue = deque()
         self.brain = "rules"
@@ -252,6 +256,14 @@ class Dog:
                     self.robot.tail_off()
                 else:
                     self.robot.tail_angle(int(p[1]))
+            elif c == "look":
+                v = self.ctx.vision
+                if v is None:
+                    self.reply("no vision on this robot")
+                    return
+                v.want(4.0)
+                self._look_reply_at = time.time() + 3.0   # answered from loop()
+                return
             elif c == "pet":
                 self.petting = p[1].lower() == "on"
             elif c == "face":
@@ -388,6 +400,11 @@ class Dog:
                 self.reply(self.status_sentence())
         self.react(self.robot.pop_events())
         self.check_gyro()
+        if getattr(self, "_look_reply_at", 0) and time.time() > self._look_reply_at:
+            self._look_reply_at = 0
+            v = self.ctx.vision
+            d = v.latest(max_age=3.0)
+            self.reply(f"look: fps {v.fps:.1f}, error {v.error}, person {d}, all {v.last_raw}")
         self.start_next()
         self.executor.tick()
         if not self.executor.busy and self.idle_face_at and time.time() > self.idle_face_at:

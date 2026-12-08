@@ -22,7 +22,7 @@ BARE_TOPIC_PREFIX = "ME193/q/"
 
 # Safety limits on any plan (from the parser now, the LLM later)
 MAX_STEPS = 8
-MAX_PLAN_SECONDS = 60
+MAX_PLAN_SECONDS = 75
 MAX_COMMAND_CHARS = 500
 MAX_QUEUED_COMMANDS = 3
 
@@ -31,8 +31,7 @@ DRIVE_SPEED = 60
 TURN_SPEED = 70
 CM_PER_SECOND = 30.0        # measured: 60 cm in 2 s at speed 60 (2026-12-07)
 
-PETTING = False             # pat on the head -> tail wag. Off during bring-up;
-                            # turn on with "!pet on" or set True here.
+PETTING = True              # pat on the head -> tail wag ("!pet off" to disable)
 # The brain. "llm" = the local model (falls back to "rules" if the model
 # server isn't reachable); "rules" = hand-written parser only.
 BRAIN = "llm"

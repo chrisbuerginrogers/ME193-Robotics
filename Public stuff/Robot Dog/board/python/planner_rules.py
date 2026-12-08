@@ -102,6 +102,8 @@ def _clause(c, quotes):
         return [{"skill": "matrix_text", "text": text}] if text else None
 
     # ---- tricks --------------------------------------------------------------
+    if re.search(r"\b(heel|come (here|to me|over)|find me|follow me|approach|walk up to)\b", c, I):
+        return [{"skill": "heel"}]
     if re.search(r"\b(stop|halt|freeze|stay|sit)\b", c, I):
         return [{"skill": "sit"}]
     if re.search(r"\bwag\b", c, I):
