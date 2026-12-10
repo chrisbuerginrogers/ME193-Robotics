@@ -11,9 +11,9 @@ Reading numbers: "Qwen 3.5" as "Qwen three-point-five", "0.8 billion" as "zero-p
 | 3 | Embeddings | 0:35.2 | 0:52.8 | 17.6 s | 38 | 41 | 130 wpm |
 | 4 | Self-attention | 0:52.8 | 1:20.4 | 27.6 s | 61 | 64 | 133 wpm |
 | 5 | Stacking layers | 1:20.4 | 1:40.0 | 19.6 s | 39 | 45 | 119 wpm |
-| 6 | Next-token prediction | 1:40.0 | 2:05.6 | 25.6 s | 55 | 59 | 129 wpm |
+| 6 | Next-token prediction | 1:40.0 | 2:05.6 | 25.6 s | 52 | 59 | 122 wpm |
 | 7 | Constrained output | 2:05.6 | 2:27.2 | 21.6 s | 42 | 50 | 117 wpm |
-| 8 | Why it's slow | 2:27.2 | 2:56.8 | 29.6 s | 63 | 69 | 128 wpm |
+| 8 | Why it's slow | 2:27.2 | 2:56.8 | 29.6 s | 65 | 69 | 132 wpm |
 | 9 | Recap | 2:56.8 | 3:10.8 | 14.0 s | 29 | 32 | 124 wpm |
 
 ## Scene 1: Title + the problem  (0:00.0 – 0:17.6, 17.6 s, 39 words)
@@ -30,23 +30,23 @@ Each token is looked up in a table and becomes a vector, a long list of numbers,
 
 ## Scene 4: Self-attention  (0:52.8 – 1:20.4, 27.6 s, 61 words)
 
-Then self-attention, where tokens share information. Each token makes a query, a key and a value. Its query is compared with the keys of earlier tokens, and good matches get more weight: the thicker arrows. "Twice" attends to "spin", so it knows what to repeat. "Heading" attends to "tell": that's what to report. Each token then blends in those tokens' values.
+Then self-attention, where tokens share information. "Twice" looks back at "spin", so it knows what to repeat; thicker arrows mean more attention. Now "heading" attends most to "tell": that's what to report. Each token makes a query, a key and a value. Its query is compared with earlier tokens' keys; good matches get more weight. Then it blends in their values.
 
 ## Scene 5: Stacking layers  (1:20.4 – 1:40.0, 19.6 s, 39 words)
 
 Attention plus a small feed-forward network makes one block. Residual connections add each block's input back onto its output, so nothing gets lost. The model stacks many of these blocks, and each one refines the vectors a little more.
 
-## Scene 6: Next-token prediction  (1:40.0 – 2:05.6, 25.6 s, 55 words)
+## Scene 6: Next-token prediction  (1:40.0 – 2:05.6, 25.6 s, 52 words)
 
-At the top, the model scores every possible next token. After "skill", "spin" wins, so it's appended. Then the new token goes through the stack to choose the next one: "two". It keeps going, one token at a time, until the plan is finished. On Rover, each token takes about a quarter of a second.
+The model scores every possible next token. After "skill", "spin" wins, so it's appended. Then the new token goes through the stack to choose the next one: "two". It keeps going, one token at a time, until the plan is finished. On Rover, each token takes about a quarter of a second.
 
 ## Scene 7: Constrained output  (2:05.6 – 2:27.2, 21.6 s, 42 words)
 
 A tiny model can write nonsense, so Rover's JSON schema becomes a grammar that blocks any token breaking it: only the sixteen skills, or a refusal, can come out. On sixty test commands: 62 percent alone, 93 with the guard and fallback.
 
-## Scene 8: Why it's slow  (2:27.2 – 2:56.8, 29.6 s, 63 words)
+## Scene 8: Why it's slow  (2:27.2 – 2:56.8, 29.6 s, 65 words)
 
-Why so slow? Reading a prompt runs in batches, about ten tokens a second here. Writing is one token at a time, 4.2 per second. The instructions and examples are about 900 tokens, so the first call took almost two minutes. After that the prompt cache keeps them: each command adds only about 19 new tokens, and the median plan takes 6.2 seconds.
+Why so slow? Rover's instructions and examples are about 900 tokens. Reading a prompt runs in batches, about ten tokens a second here, so the first call took almost two minutes. After that, the prompt cache keeps them: each command adds only about 19 new tokens. Writing the answer is one token at a time, 4.2 per second, so the median plan takes 6.2 seconds.
 
 ## Scene 9: Recap  (2:56.8 – 3:10.8, 14.0 s, 29 words)
 

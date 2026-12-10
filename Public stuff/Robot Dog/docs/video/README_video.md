@@ -6,6 +6,8 @@
 | `transformer_explainer.mp4` | 3:11, silent. How a transformer LLM works, with Rover's model as the example. Made for a voice-over. |
 | `transformer_explainer_2x.mp4` | 1:35, silent. Video 2 played at 2x speed. Captions are on screen for half as long, so it breaks the reading-time rule, and it doesn't match the voice-over script. |
 | `transformer_voiceover_script.md` | What to say over video 2, one block per scene, with start/end times and the pace each block needs. |
+| `RECORDING_GUIDE.md` | How to record the voice-over: setup, each scene's script with its on-screen cues, and how to add the audio. |
+| `add_voiceover.py` | Puts your recording (one take, or one clip per scene) onto video 2 as `transformer_explainer_voiced.mp4`. |
 | `contact_sheet_system.png`, `contact_sheet_transformer.png` | One thumbnail per scene, for review without watching. |
 | `qa_report.md` | Output of the checks from the last render (reading times, stillness, durations, contrast, voice-over fit). |
 | `make_videos.py` | The one script that makes all of the above. |

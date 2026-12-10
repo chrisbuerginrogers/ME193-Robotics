@@ -170,6 +170,7 @@
 | Recap | grammar | 1 | 3.0 | 11.33 | 0 | PASS |
 | Recap | guard | 1 | 3.0 | 10.93 | 0 | PASS |
 | Recap | Rover · ME-193 | 2 | 3.0 | 10.53 | 0 | PASS |
+- 2x copy transformer_explainer_2x.mp4: 95.47 s. It is outside the reading-time rule and doesn't match the voice-over script.
 
 Voice-over fit (140 wpm max):
 
@@ -178,9 +179,9 @@ Voice-over fit (140 wpm max):
 - scene 3 Embeddings: 38 words in 17.6 s = 130 wpm (max 41 words) PASS
 - scene 4 Self-attention: 61 words in 27.6 s = 133 wpm (max 64 words) PASS
 - scene 5 Stacking layers: 39 words in 19.6 s = 119 wpm (max 45 words) PASS
-- scene 6 Next-token prediction: 55 words in 25.6 s = 129 wpm (max 59 words) PASS
+- scene 6 Next-token prediction: 52 words in 25.6 s = 122 wpm (max 59 words) PASS
 - scene 7 Constrained output: 42 words in 21.6 s = 117 wpm (max 50 words) PASS
-- scene 8 Why it's slow: 63 words in 29.6 s = 128 wpm (max 69 words) PASS
+- scene 8 Why it's slow: 65 words in 29.6 s = 132 wpm (max 69 words) PASS
 - scene 9 Recap: 29 words in 14.0 s = 124 wpm (max 32 words) PASS
 
 

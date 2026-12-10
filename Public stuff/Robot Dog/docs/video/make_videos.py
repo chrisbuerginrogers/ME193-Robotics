@@ -1297,25 +1297,26 @@ VOICEOVER = [
     "Each token is looked up in a table and becomes a vector, a long list of numbers, shown "
     "here as colored cells. Tokens with similar meanings get similar vectors. Position "
     "information is added, so word order isn't lost.",
-    "Then self-attention, where tokens share information. Each token makes a query, a "
-    "key and a value. Its query is compared with the keys of earlier tokens, and good matches "
-    "get more weight: the thicker arrows. \"Twice\" attends to \"spin\", so it knows what to "
-    "repeat. \"Heading\" attends to \"tell\": that's what to report. Each token then blends in "
-    "those tokens' values.",
+    "Then self-attention, where tokens share information. \"Twice\" looks back at \"spin\", "
+    "so it knows what to repeat; thicker arrows mean more attention. Now \"heading\" attends "
+    "most to \"tell\": that's what to report. Each token makes a query, a key and a value. Its "
+    "query is compared with earlier tokens' keys; good matches get more weight. Then it "
+    "blends in their values.",
     "Attention plus a small feed-forward network makes one block. Residual connections add "
-    "each block's input back onto its output, so nothing gets lost. The model "
-    "stacks many of these blocks, and each one refines the vectors a little more.",
-    "At the top, the model scores every possible next token. After \"skill\", \"spin\" wins, "
-    "so it's appended. Then the new token goes through the stack to choose the next one: "
-    "\"two\". It keeps going, one token at a time, until the plan is finished. On Rover, each "
-    "token takes about a quarter of a second.",
+    "each block's input back onto its output, so nothing gets lost. The model stacks many of "
+    "these blocks, and each one refines the vectors a little more.",
+    "The model scores every possible next token. After \"skill\", \"spin\" wins, so it's "
+    "appended. Then the new token goes through the stack to choose the next one: \"two\". "
+    "It keeps going, one token at a time, until the plan is finished. On Rover, each token "
+    "takes about a quarter of a second.",
     "A tiny model can write nonsense, so Rover's JSON schema becomes a grammar that blocks any "
     "token breaking it: only the sixteen skills, or a refusal, can come out. On sixty test "
     "commands: 62 percent alone, 93 with the guard and fallback.",
-    "Why so slow? Reading a prompt runs in batches, about ten tokens a second here. Writing "
-    "is one token at a time, 4.2 per second. The instructions and examples are about 900 "
-    "tokens, so the first call took almost two minutes. After that the prompt cache keeps them: each command adds only about 19 new "
-    "tokens, and the median plan takes 6.2 seconds.",
+    "Why so slow? Rover's instructions and examples are about 900 tokens. Reading a prompt "
+    "runs in batches, about ten tokens a second here, so the first call took almost two "
+    "minutes. After that, the prompt cache keeps them: each command adds only about 19 new "
+    "tokens. Writing the answer is one token at a time, 4.2 per second, so the median plan "
+    "takes 6.2 seconds.",
     "Recap: tokens become vectors, attention and stacked layers mix them, the model predicts "
     "one token at a time, the grammar keeps it valid, and the guard keeps it honest.",
 ]
