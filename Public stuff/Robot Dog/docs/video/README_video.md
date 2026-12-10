@@ -4,6 +4,7 @@
 |---|---|
 | `rover_system_1min.mp4` | 63 s, silent. How the whole system works, told by on-screen captions. |
 | `transformer_explainer.mp4` | 3:11, silent. How a transformer LLM works, with Rover's model as the example. Made for a voice-over. |
+| `transformer_explainer_2x.mp4` | 1:35, silent. Video 2 played at 2x speed. Captions are on screen for half as long, so it breaks the reading-time rule, and it doesn't match the voice-over script. |
 | `transformer_voiceover_script.md` | What to say over video 2, one block per scene, with start/end times and the pace each block needs. |
 | `contact_sheet_system.png`, `contact_sheet_transformer.png` | One thumbnail per scene, for review without watching. |
 | `qa_report.md` | Output of the checks from the last render (reading times, stillness, durations, contrast, voice-over fit). |
@@ -22,7 +23,7 @@ pip install pillow numpy
 python make_videos.py
 ```
 
-That renders both videos, the contact sheets, the voice-over script and `qa_report.md`
+That renders both videos, the 2x copy of video 2, the contact sheets, the voice-over script and `qa_report.md`
 into this folder, then runs every check. It takes about 3 minutes and exits non-zero if
 any check fails. Re-running gives byte-identical MP4s: there is no unseeded randomness,
 and ffmpeg runs single-threaded in bitexact mode.

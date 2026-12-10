@@ -1491,6 +1491,17 @@ def verify_decoded(path, renderer, chk):
     return f, max(maxes), float(np.percentile(maxes, 99)), 100 * float(np.mean(moved)), big
 
 
+def speed_up(src, dst, factor=2.0):
+    """A sped-up copy (no re-render): every pose plays `factor` times faster.
+    Same encoder settings as the originals; still silent, still 30 fps."""
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-an",
+           "-vf", f"setpts=PTS/{factor}", "-r", str(FPS), "-c:v", "libx264",
+           "-preset", "medium", "-crf", "18", "-x264-params", "psy-rd=0,0:aq-mode=0:bframes=0",
+           "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-map_metadata", "-1",
+           "-fflags", "+bitexact", "-flags:v", "+bitexact", "-threads", "1", dst]
+    subprocess.run(cmd, check=True)
+
+
 def ffprobe_duration(path):
     out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_name,width,height,r_frame_rate,pix_fmt,codec_type",
                           "-of", "default=noprint_wrappers=1", path], capture_output=True, text=True).stdout
@@ -1613,6 +1624,12 @@ def main():
         for scn, txt, wds, req, act, ch, ok in rows:
             report.append(f"| {scn} | {txt.replace('|', '/').replace(chr(10), ' ')} | {wds} | "
                           f"{req:.1f} | {act:.2f} | {ch} | {'PASS' if ok else 'FAIL'} |")
+        if key == "transformer" and not args.check_only:
+            fast = os.path.join(args.outdir, "transformer_explainer_2x.mp4")
+            speed_up(out, fast, 2.0)
+            d2, _ = ffprobe_duration(fast)
+            report.append(f"- 2x copy transformer_explainer_2x.mp4: {d2:.2f} s. It is outside the "
+                          f"reading-time rule and doesn't match the voice-over script.")
         if key == "transformer":
             report += ["", "Voice-over fit (140 wpm max):", ""]
             for i, name, s, e, win, n, cap, wpm in vo:
