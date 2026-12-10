@@ -7,6 +7,8 @@
 | `transformer_explainer_2x.mp4` | 1:35, silent. Video 2 played at 2x speed. Captions are on screen for half as long, so it breaks the reading-time rule, and it doesn't match the voice-over script. |
 | `transformer_voiceover_script.md` | What to say over video 2, one block per scene, with start/end times and the pace each block needs. |
 | `RECORDING_GUIDE.md` | How to record the voice-over: setup, each scene's script with its on-screen cues, and how to add the audio. |
+| `transformer_explainer_voiced.mp4` | Video 2 with your recorded voice-over (32 lines, each on its cue). Built by `python splice_lines.py takes/rover_voiceover_takes.zip`. |
+| `takes/rover_voiceover_takes.zip` | Your 32 recorded takes, as downloaded from the recorder. |
 | `recorder/recorder.html` | Line-by-line voice-over recorder: open it in Chrome/Edge/Firefox, record each of the 32 lines while the video plays muted at that moment, then download all takes as one zip. `recorder/lines.json` holds the lines, their cues and their moments. |
 | `splice_lines.py` | Splices the recorder's takes (zip or folder) into video 2 at each line's moment, fitting every scene's lines inside that scene. Writes `transformer_explainer_voiced.mp4`. |
 | `add_voiceover.py` | Puts your recording (one take, or one clip per scene) onto video 2 as `transformer_explainer_voiced.mp4`. |

@@ -4,7 +4,8 @@
     python splice_lines.py takes/                      # folder of s1_l1.webm, s1_l2.webm, ...
     python splice_lines.py rover_voiceover_takes.zip   # or the zip the recorder downloads
 
-Each take is trimmed of silence at both ends. Then, scene by scene:
+Each take loses its first 0.15 s and last 0.2 s (the recorder picks up the key press that
+starts and stops it), then the silence at both ends. Then, scene by scene:
   1. "on cue": every line starts at its moment in recorder/lines.json ("at", seconds from
      scene start; lines without one follow the previous line after a short gap), never
      overlapping the previous line;
@@ -13,7 +14,7 @@ Each take is trimmed of silence at both ends. Then, scene by scene:
      x1.12, pitch unchanged), and anything still too long is reported.
 Missing lines are skipped, so you can splice a partial set to check how it sounds.
 
-Writes transformer_explainer_voiced.mp4 (video copied untouched, AAC audio at -16 LUFS)
+Writes transformer_explainer_voiced.mp4 (video copied untouched; AAC audio normalised toward -16 LUFS, peaks kept under -1.5 dB)
 and prints a placement table. Needs ffmpeg/ffprobe on PATH.
 """
 
@@ -29,6 +30,8 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAP = 0.25          # seconds between consecutive lines when they follow each other
 SR = 48000
+HEAD_CUT = 0.15     # the recorder's Space/click at the start of every take
+TAIL_CUT = 0.20     # ... and the one that stops it
 MAX_TEMPO = 1.12    # most a scene's lines are sped up to fit it (pitch unchanged)
 
 
@@ -45,11 +48,15 @@ def duration(path):
     return float(out)
 
 
-def trim(src, dst):
-    """Decode to 48 kHz mono WAV with leading and trailing silence removed."""
+def trim(src, dst, head=HEAD_CUT, tail=TAIL_CUT):
+    """Decode to 48 kHz mono WAV: drop the key-press clicks at both ends, then the silence."""
+    total = duration(src)
+    if total - head - tail < 0.5:            # very short take: don't cut into it
+        head = tail = 0.0
     sil = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08"
     run(["ffmpeg", "-y", "-v", "error", "-i", src, "-ac", "1", "-ar", str(SR),
-         "-af", f"{sil},areverse,{sil},areverse", dst])
+         "-af", f"atrim={head}:{total - tail:.3f},asetpts=N/SR/TB,{sil},areverse,{sil},areverse,"
+                "afade=t=in:d=0.02,areverse,afade=t=in:d=0.04,areverse", dst])
     return duration(dst)
 
 
@@ -130,17 +137,29 @@ def main():
     if not placed:
         raise SystemExit("no takes found (expected files named like s1_l1.webm)")
 
-    cmd = ["ffmpeg", "-y", "-v", "error", "-i", args.video]
+    # 1) mix every line onto one silent track as long as the video
+    mix_wav = os.path.join(tmp, "mix.wav")
+    cmd = ["ffmpeg", "-y", "-v", "error"]
     for _, wav, _, _ in placed:
         cmd += ["-i", wav]
-    chains = [f"[{i + 1}:a]adelay={round(s * 1000)}:all=1[a{i}]" for i, (_, _, s, _) in enumerate(placed)]
+    chains = [f"[{i}:a]adelay={round(s * 1000)}:all=1[a{i}]" for i, (_, _, s, _) in enumerate(placed)]
     mix = "".join(f"[a{i}]" for i in range(len(placed)))
-    chains.append(f"{mix}amix=inputs={len(placed)}:normalize=0:dropout_transition=0,"
-                  f"apad,loudnorm=I=-16:TP=-1.5:LRA=11,aresample={SR}[vo]")
-    cmd += ["-filter_complex", ";".join(chains), "-map", "0:v", "-map", "[vo]",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{video_len:.3f}",
-            "-movflags", "+faststart", args.out]
-    run(cmd)
+    chains.append(f"{mix}amix=inputs={len(placed)}:normalize=0:dropout_transition=0,apad[m]")
+    run(cmd + ["-filter_complex", ";".join(chains), "-map", "[m]", "-t", f"{video_len:.3f}", mix_wav])
+
+    # 2) two-pass loudness normalisation to -16 LUFS (linear: one gain, no pumping)
+    target = "I=-16:TP=-1.5:LRA=11"
+    err = run(["ffmpeg", "-v", "info", "-i", mix_wav, "-af", f"loudnorm={target}:print_format=json",
+               "-f", "null", "-"]).stderr
+    m = json.loads(err[err.rindex("{"):err.rindex("}") + 1])
+    norm = (f"loudnorm={target}:linear=true:measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
+            f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']},"
+            f"aresample={SR}")
+
+    # 3) put it under the untouched picture
+    run(["ffmpeg", "-y", "-v", "error", "-i", args.video, "-i", mix_wav, "-map", "0:v", "-map", "1:a",
+         "-af", norm, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{video_len:.3f}",
+         "-movflags", "+faststart", args.out])
 
     print(f"\n{len(placed)} of {total_lines} lines placed -> {args.out}")
     for w in warnings:
