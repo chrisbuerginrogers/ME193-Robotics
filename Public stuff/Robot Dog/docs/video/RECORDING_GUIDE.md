@@ -11,7 +11,15 @@ The plain script with the timing table is in `transformer_voiceover_script.md`.
 - **Format.** Save as WAV or M4A. Any common audio format works with `add_voiceover.py`.
 - **Watch while you read.** Play `transformer_explainer.mp4` muted on one screen and read from this page on another (or from a printout).
 
-## Two ways to record
+## Easiest: the line-by-line recorder
+
+1. Download this branch (GitHub → Code → Download ZIP) and unzip it, so `recorder/recorder.html` sits next to `transformer_explainer.mp4`.
+2. Double-click `docs/video/recorder/recorder.html`. It opens in your browser. Use Chrome, Edge or Firefox on a laptop, and allow the microphone when asked.
+3. For each line press **Space**, read it, press **Space** again. The video plays muted from that line's moment while you talk, and the page moves on to the next line. Click any line on the left to redo it, and press **P** to hear a take. Takes are kept in the browser, so you can stop and come back later.
+4. Click **Download all takes (.zip)**. Upload `rover_voiceover_takes.zip` to `docs/video/takes/` on the `videos` branch: GitHub → Add file → Upload files, then pick the `videos` branch.
+5. Splice: `python splice_lines.py takes/rover_voiceover_takes.zip`. Each take is trimmed of silence and placed at its line's moment. If a scene's lines don't fit, they're packed closer, then sped up by at most 1.12×, and the script tells you which scene to re-record.
+
+## Two other ways to record
 
 **A. One clip per scene (recommended).** Record each scene separately and name the files `scene1.wav` … `scene9.wav` (or `.m4a`) in one folder. Re-do any scene you fumble without redoing the rest. The script starts each clip exactly when its scene starts, so you only have to fit each clip inside its window. Start talking right after you press record, or trim the silence at the front.
 

@@ -1,0 +1,269 @@
+{
+ "video": "transformer_explainer.mp4",
+ "scenes": [
+  {
+   "n": 1,
+   "name": "Title + the problem",
+   "start": 0.0,
+   "end": 17.6,
+   "lines": [
+    {
+     "id": "s1_l1",
+     "text": "Rover's brain is a small language model, Qwen 3.5 with 0.8 billion parameters, running on the board itself.",
+     "at": 0.3,
+     "cue": "Title: How a transformer LLM works"
+    },
+    {
+     "id": "s1_l2",
+     "text": "Its job is translation: take a sentence like \"spin twice and then tell me your heading\" and write a JSON plan.",
+     "at": 6.4,
+     "cue": "Command card and LLM box appear, then the green plan cards"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "name": "Tokenization",
+   "start": 17.6,
+   "end": 35.2,
+   "lines": [
+    {
+     "id": "s2_l1",
+     "text": "First, tokenization.",
+     "at": 0.4,
+     "cue": "The sentence card"
+    },
+    {
+     "id": "s2_l2",
+     "text": "The model doesn't read letters; the text is cut into tokens: whole words, word pieces and punctuation.",
+     "at": null,
+     "cue": "Scissors snip; the sentence becomes token tiles"
+    },
+    {
+     "id": "s2_l3",
+     "text": "The space usually travels with the next word.",
+     "at": 9.5,
+     "cue": "\"␣ = space\" appears"
+    },
+    {
+     "id": "s2_l4",
+     "text": "This split is illustrative; the real tokenizer may differ.",
+     "at": null,
+     "cue": "\"illustrative split\" label"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "name": "Embeddings",
+   "start": 35.2,
+   "end": 52.8,
+   "lines": [
+    {
+     "id": "s3_l1",
+     "text": "Each token is looked up in a table and becomes a vector, a long list of numbers, shown here as colored cells.",
+     "at": 0.6,
+     "cue": "Coloured cells fill under each token"
+    },
+    {
+     "id": "s3_l2",
+     "text": "Tokens with similar meanings get similar vectors.",
+     "at": null,
+     "cue": "The vector columns"
+    },
+    {
+     "id": "s3_l3",
+     "text": "Position information is added, so word order isn't lost.",
+     "at": 8.0,
+     "cue": "Purple \"position\" row"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "name": "Self-attention",
+   "start": 52.8,
+   "end": 80.4,
+   "lines": [
+    {
+     "id": "s4_l1",
+     "text": "Then self-attention, where tokens share information.",
+     "at": 0.4,
+     "cue": "Token tiles"
+    },
+    {
+     "id": "s4_l2",
+     "text": "\"Twice\" looks back at \"spin\", so it knows what to repeat; thicker arrows mean more attention.",
+     "at": 2.0,
+     "cue": "Thick arrow from twice to spin"
+    },
+    {
+     "id": "s4_l3",
+     "text": "Now \"heading\" attends most to \"tell\": that's what to report.",
+     "at": 11.0,
+     "cue": "Ring moves to heading; thickest arrow to tell"
+    },
+    {
+     "id": "s4_l4",
+     "text": "Each token makes a query, a key and a value.",
+     "at": null,
+     "cue": "query / key / value boxes"
+    },
+    {
+     "id": "s4_l5",
+     "text": "Its query is compared with earlier tokens' keys; good matches get more weight.",
+     "at": null,
+     "cue": "The arrows"
+    },
+    {
+     "id": "s4_l6",
+     "text": "Then it blends in their values.",
+     "at": null,
+     "cue": "The arrows"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "name": "Stacking layers",
+   "start": 80.4,
+   "end": 100.0,
+   "lines": [
+    {
+     "id": "s5_l1",
+     "text": "Attention plus a small feed-forward network makes one block.",
+     "at": 0.4,
+     "cue": "attention and feed-forward boxes"
+    },
+    {
+     "id": "s5_l2",
+     "text": "Residual connections add each block's input back onto its output, so nothing gets lost.",
+     "at": 2.0,
+     "cue": "Orange residual lines"
+    },
+    {
+     "id": "s5_l3",
+     "text": "The model stacks many of these blocks, and each one refines the vectors a little more.",
+     "at": 6.0,
+     "cue": "The stack, a vector climbing it"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "name": "Next-token prediction",
+   "start": 100.0,
+   "end": 125.6,
+   "lines": [
+    {
+     "id": "s6_l1",
+     "text": "The model scores every possible next token.",
+     "at": 1.0,
+     "cue": "Bar chart: spin / turn / wag / sit"
+    },
+    {
+     "id": "s6_l2",
+     "text": "After \"skill\", \"spin\" wins, so it's appended.",
+     "at": 3.6,
+     "cue": "spin circled and added to the JSON"
+    },
+    {
+     "id": "s6_l3",
+     "text": "Then the new token goes through the stack to choose the next one: \"two\".",
+     "at": 7.25,
+     "cue": "Second chart; 2 wins and is added"
+    },
+    {
+     "id": "s6_l4",
+     "text": "It keeps going, one token at a time, until the plan is finished.",
+     "at": 12.5,
+     "cue": "\"token by token\"; the JSON fills in"
+    },
+    {
+     "id": "s6_l5",
+     "text": "On Rover, each token takes about a quarter of a second.",
+     "at": null,
+     "cue": "The finished JSON"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "name": "Constrained output",
+   "start": 125.6,
+   "end": 147.2,
+   "lines": [
+    {
+     "id": "s7_l1",
+     "text": "A tiny model can write nonsense, so Rover's JSON schema becomes a grammar that blocks any token breaking it:",
+     "at": 0.4,
+     "cue": "Candidate tokens and the grammar gate"
+    },
+    {
+     "id": "s7_l2",
+     "text": "only the sixteen skills, or a refusal, can come out.",
+     "at": 4.0,
+     "cue": "✓ / ✗ marks, \"allowed: 16 skills\""
+    },
+    {
+     "id": "s7_l3",
+     "text": "On sixty test commands: 62 percent alone, 93 with the guard and fallback.",
+     "at": 11.25,
+     "cue": "Benchmark bars: 62% and 93%"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "name": "Why it's slow",
+   "start": 147.2,
+   "end": 176.8,
+   "lines": [
+    {
+     "id": "s8_l1",
+     "text": "Why so slow?",
+     "at": 0.4,
+     "cue": "\"First call after boot\""
+    },
+    {
+     "id": "s8_l2",
+     "text": "Rover's instructions and examples are about 900 tokens.",
+     "at": null,
+     "cue": "The long prompt strip"
+    },
+    {
+     "id": "s8_l3",
+     "text": "Reading a prompt runs in batches, about ten tokens a second here, so the first call took almost two minutes.",
+     "at": null,
+     "cue": "Magnifier reads the prompt; \"warm-up: 105.7 s\""
+    },
+    {
+     "id": "s8_l4",
+     "text": "After that, the prompt cache keeps them: each command adds only about 19 new tokens.",
+     "at": 14.4,
+     "cue": "\"Each command: median 6.2 s\"; cached and new tokens"
+    },
+    {
+     "id": "s8_l5",
+     "text": "Writing the answer is one token at a time, 4.2 per second, so the median plan takes 6.2 seconds.",
+     "at": 17.25,
+     "cue": "Green tokens written one by one"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "name": "Recap",
+   "start": 176.8,
+   "end": 190.8,
+   "lines": [
+    {
+     "id": "s9_l1",
+     "text": "Recap: tokens become vectors, attention and stacked layers mix them, the model predicts one token at a time, the grammar keeps it valid, and the guard keeps it honest.",
+     "at": 0.4,
+     "cue": "The recap chain"
+    }
+   ]
+  }
+ ]
+}
