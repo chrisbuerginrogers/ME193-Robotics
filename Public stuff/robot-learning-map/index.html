@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Robot control and learning: a family tree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --paper: #F1F4F9;
+    --surface: #FFFFFF;
+    --ink: #14213D;
+    --muted: #55617A;
+    --line: #C7D0E0;
+    --cc: #2F55B5;
+    --rl: #9A5B00;
+    --il: #127A5A;
+    --pc: #8B3FA0;
+    --on-c: #FFFFFF;
+    --grid: rgba(20, 33, 61, .07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0E1A3A;
+      --surface: #15244C;
+      --ink: #E9EEF8;
+      --muted: #A9B5CE;
+      --line: #33447A;
+      --cc: #93B1FF;
+      --rl: #F2C14E;
+      --il: #5FD3A6;
+      --pc: #D6A3F0;
+      --on-c: #0E1A3A;
+      --grid: rgba(233, 238, 248, .06);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+
+  .app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 440px);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* Header */
+  .top {
+    grid-column: 1; grid-row: 1;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 28px 14px;
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 28px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+  h1 { font: 700 26px/1.15 var(--sans); letter-spacing: -.015em; margin: 0 0 6px; }
+  .intro p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; max-width: 64ch; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tools button, .zoom button {
+    font: 600 14px var(--sans); color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer;
+  }
+  .tools button:hover, .zoom button:hover { border-color: var(--ink); }
+  .legend { width: 100%; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; }
+  .legend button {
+    font: 500 14px var(--sans); color: var(--muted); background: none; border: none; padding: 2px 0; cursor: pointer;
+  }
+  .legend button:hover { color: var(--ink); }
+  .legend li.note { font-size: 14px; color: var(--muted); display: flex; align-items: center; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); margin-right: 7px; vertical-align: -1px; }
+  .dash { display: inline-block; width: 24px; border-top: 2px dashed var(--muted); margin-right: 7px; }
+
+  /* Tree canvas */
+  .stage {
+    grid-column: 1; grid-row: 2; position: relative; overflow: hidden;
+    background-color: var(--paper);
+    background-image: radial-gradient(var(--grid) 1.3px, transparent 1.4px);
+    background-size: 24px 24px;
+  }
+  #tree { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #tree:active { cursor: grabbing; }
+  .zoom { position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 6px; }
+  .zoom button { width: 42px; height: 42px; padding: 0; font-size: 20px; }
+
+  .link { fill: none; stroke: color-mix(in srgb, var(--c) 55%, transparent); stroke-width: 2; }
+  .xlink { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 6; opacity: .35; transition: opacity .2s, stroke-width .2s; }
+  .xlink.on { opacity: 1; stroke: var(--ink); stroke-width: 2.2; }
+  .node { cursor: pointer; outline: none; }
+  .pill { fill: color-mix(in srgb, var(--c) 12%, var(--surface)); stroke: var(--c); stroke-width: 1.5; transition: fill .15s; }
+  .node:hover .pill { fill: color-mix(in srgb, var(--c) 26%, var(--surface)); }
+  .node:focus-visible .pill { stroke: var(--ink); stroke-width: 3.5; }
+  .label { font: 600 15px var(--sans); fill: var(--ink); pointer-events: none; }
+  .label.root { font-size: 17px; font-weight: 700; }
+  .node.sel .pill { fill: var(--c); }
+  .node.sel .label { fill: var(--on-c); }
+  .chip circle { fill: color-mix(in srgb, var(--c) 24%, var(--surface)); }
+  .chip text { font: 700 13px var(--sans); fill: var(--ink); pointer-events: none; }
+  .node.sel .chip circle { fill: var(--on-c); }
+  .node.sel .chip text { fill: var(--c); }
+
+  /* Definition panel */
+  .panel {
+    grid-column: 2; grid-row: 1 / 3; overflow: auto;
+    background: var(--surface); border-left: 1px solid var(--line); border-top: 6px solid var(--c);
+    padding: calc(28px + env(safe-area-inset-top, 0px)) 30px calc(48px + env(safe-area-inset-bottom, 0px));
+  }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; color: var(--muted); }
+  .crumbs button {
+    font: 500 14px var(--sans); color: var(--muted); background: none; border: none; padding: 2px 0; cursor: pointer;
+    text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px;
+  }
+  .crumbs button:hover { color: var(--ink); text-decoration-color: currentColor; }
+  .panel h2 { font: 600 30px/1.15 var(--sans); letter-spacing: -.012em; margin: 10px 0 6px; }
+  .qa { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  .def { font: 400 19px/1.6 var(--serif); margin: 14px 0 0; max-width: 62ch; }
+  .panel h3 { font: 600 16px var(--sans); margin: 30px 0 8px; }
+  .subs, .rel, .qs { list-style: none; margin: 0; padding: 0; }
+  .subs button, .rel button {
+    display: block; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--line);
+    padding: 11px 0; font: 500 16px var(--sans); color: var(--ink); cursor: pointer;
+  }
+  .subs button:hover, .rel button:hover { color: var(--c); }
+  .rel button span { display: block; margin-top: 2px; font-weight: 400; font-size: 14px; color: var(--muted); }
+  .tbtn {
+    margin-top: 14px; font: 600 14px var(--sans); color: var(--c); background: none;
+    border: 1.5px solid var(--c); border-radius: 999px; padding: 7px 14px; cursor: pointer;
+  }
+  .qs li {
+    font: 400 17px/1.5 var(--serif); padding: 4px 0 4px 16px; margin-bottom: 14px;
+    border-left: 3px solid color-mix(in srgb, var(--c) 45%, transparent);
+  }
+  .empty { font: italic 400 17px/1.5 var(--serif); color: var(--muted); margin: 0; }
+  button:focus-visible { outline: 3px solid var(--c, var(--ink)); outline-offset: 2px; border-radius: 4px; }
+
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto 64vh auto; height: auto; }
+    .top { padding-left: 18px; padding-right: 18px; }
+    h1 { font-size: 22px; }
+    .panel { grid-column: 1; grid-row: 3; border-left: none; padding: 26px 20px 40px; }
+    .panel h2 { font-size: 26px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pill, .xlink { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="intro">
+      <h1>Robot control and learning: a family tree</h1>
+      <p>Click a topic to read its definition and the questions students asked about it. Drag to move around; pinch or Ctrl-scroll to zoom.</p>
+    </div>
+    <div class="tools">
+      <button type="button" id="expand">Expand all</button>
+      <button type="button" id="collapse">Collapse all</button>
+      <button type="button" id="fit">Fit to screen</button>
+    </div>
+    <ul class="legend">
+      <li><button type="button" data-go="cc" style="--c: var(--cc)"><span class="sw"></span>Classical control</button></li>
+      <li><button type="button" data-go="rl" style="--c: var(--rl)"><span class="sw"></span>Reinforcement learning</button></li>
+      <li><button type="button" data-go="il" style="--c: var(--il)"><span class="sw"></span>Imitation learning</button></li>
+      <li><button type="button" data-go="pc" style="--c: var(--pc)"><span class="sw"></span>Perception and sensing</button></li>
+      <li class="note"><span class="dash"></span>Related topic in another branch</li>
+    </ul>
+  </header>
+
+  <main class="stage">
+    <svg id="tree" aria-label="Family tree of robot control and learning. Each topic is a button.">
+      <g class="viewport">
+        <g class="xlinks"></g>
+        <g class="links"></g>
+        <g class="nodes"></g>
+      </g>
+    </svg>
+    <div class="zoom">
+      <button type="button" id="zin" aria-label="Zoom in">+</button>
+      <button type="button" id="zout" aria-label="Zoom out">−</button>
+    </div>
+  </main>
+
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+/* ------------------------------------------------------------------
+   The tree. Each topic has an id (used in the page link, e.g. #il3f),
+   a name, a definition, an optional Q&A section code, and the student
+   questions filed under it. Edit freely.
+------------------------------------------------------------------- */
+const DATA = {
+  id: 'root',
+  name: 'Robot control and learning',
+  def: 'Every way a robot can decide what to do. Classical control writes the rules from a model of the physics. Reinforcement learning discovers them through trial and reward. Imitation learning copies them from demonstrations. Perception turns raw sensor data into the state and objects the other three work with. Real robots often mix all of them.',
+  children: [
+    {
+      id: 'cc', name: 'Classical control',
+      def: 'Designing a controller from a mathematical model of the robot. You write down how the system moves, then use math to choose inputs that make it behave, often with guarantees about stability and performance before the robot ever runs.',
+      children: [
+        {
+          id: 'cc-basics', name: 'Control-theory basics',
+          def: 'The vocabulary every controller design starts from: what a feedback loop is, and the classical tools for analysing one before you move to state-space.',
+          children: [
+            { id: 'cc-loop', name: 'Open-loop vs closed-loop', def: 'Open-loop control sends a precomputed command and never checks the result, so it is simple but fragile. Closed-loop (feedback) control measures the output and corrects the command, which is what makes a robot robust to disturbances and model error.' },
+            { id: 'cc-tf', name: 'Transfer functions and frequency response', def: 'Describing a linear system by how it scales and delays sine waves of each frequency. Transfer functions come from the Laplace transform of the same equations as state-space; Bode plots and root locus then show stability margins and how gains move the poles.' },
+          ],
+        },
+        {
+          id: 'cc-model', name: 'System models',
+          def: 'Equations that describe how the robot’s state changes over time. The workhorse is the state-space model ẋ = Ax + Bu, y = Cx, where x is the state, u is what you command, and y is what the sensors measure.',
+          children: [
+            { id: 'cc-kin', name: 'Kinematics', def: 'The geometry of motion, ignoring forces. Forward kinematics turns joint angles into where the gripper ends up; inverse kinematics finds the joint angles that put the gripper where you want it.' },
+            { id: 'cc-dyn', name: 'Dynamics', def: 'How forces and torques produce motion: mass, inertia, gravity and friction, from Newton’s laws. A dynamics model lets you predict, simulate and control motion, and it’s what a simulator like MuJoCo computes at every step.' },
+          ],
+        },
+        {
+          id: 'cc-props', name: 'Structural properties',
+          def: 'Questions you can answer from the model before designing any controller: can the inputs steer the system, can the sensors see its state, and will it settle down or blow up?',
+          children: [
+            { id: 'cc-reach', name: 'Reachability (controllability)', def: 'Whether your inputs can drive the system from any state to any other. A linear system is controllable when the matrix [B AB A²B …] has full rank n. If not, some states are off-limits, whatever you command.' },
+            { id: 'cc-obs', name: 'Observability', def: 'Whether you can work out the full state from sensor readings over time. A linear system is observable when the matrix [C; CA; CA²; …] has full rank n. If not, different states can produce identical readings.' },
+            { id: 'cc-stab', name: 'Stability', def: 'Whether the system returns to rest after a disturbance instead of drifting or oscillating out of control. Eigenvalues of the system matrix and Lyapunov functions are the standard ways to prove it.' },
+          ],
+        },
+        {
+          id: 'cc-fb', name: 'Feedback control',
+          def: 'Measuring what the robot is actually doing and continuously correcting the input, so errors shrink instead of growing.',
+          children: [
+            { id: 'cc-pid', name: 'PID control', def: 'The most widely used controller. It sets the input from the current error (P), the accumulated past error (I), and how fast the error is changing (D). Tuning three gains often works without a detailed model.' },
+            { id: 'cc-pole', name: 'State feedback', def: 'Setting the input as u = −Kx, a weighted sum of the state. Choosing the gains K places the system’s poles, which sets how fast and how smoothly it responds. It requires the system to be controllable.' },
+            { id: 'cc-lqr', name: 'LQR (optimal control)', def: 'The Linear Quadratic Regulator picks the feedback gains that minimize a cost trading off state error against control effort. It is a classical ancestor of RL: both minimize a cumulative cost, and both rest on Bellman’s principle of optimality.' },
+          ],
+        },
+        {
+          id: 'cc-est', name: 'State estimation',
+          def: 'Inferring the full state from noisy, partial sensor data, so feedback has something reliable to work with.',
+          children: [
+            { id: 'cc-luen', name: 'Observers', def: 'A copy of the model that runs alongside the robot and corrects itself using the difference between predicted and measured outputs. If the system is observable, the estimate converges to the true state.' },
+            { id: 'cc-kf', name: 'Kalman filter', def: 'The optimal estimator for linear systems with Gaussian noise. It blends the model’s prediction with each new measurement, weighting each by how much it can be trusted. Extended and unscented versions handle nonlinear robots.' },
+            { id: 'cc-ekf', name: 'Extended and unscented Kalman filters', def: 'Versions of the Kalman filter for nonlinear systems. The extended filter linearizes the model at each step; the unscented filter instead pushes a small set of sample points through the true nonlinear model, which is usually more accurate.' },
+            { id: 'cc-pf', name: 'Particle filters', def: 'Representing the belief about the state as many weighted samples (particles) rather than a single Gaussian. They handle strongly nonlinear or multi-peaked beliefs, such as a robot that could be in one of several places on a map, at a higher computing cost.' },
+            { id: 'cc-fuse', name: 'Sensor fusion', def: 'Combining several imperfect sensors, such as wheel encoders, an IMU, GPS and a camera, into one estimate better than any alone. Kalman-style filters do this by weighting each sensor by how noisy it is.' },
+          ],
+        },
+        {
+          id: 'cc-plan', name: 'Planning and optimization',
+          def: 'Choosing a whole sequence of future motions rather than reacting one step at a time.',
+          children: [
+            { id: 'cc-motion', name: 'Motion planning', def: 'Finding a collision-free path from start to goal. Graph search such as A* works on grids; sampling-based planners such as RRT explore the robot’s configuration space at random until they connect start and goal.' },
+            { id: 'cc-trajopt', name: 'Trajectory optimization', def: 'Treating the whole motion as one optimization problem: find the inputs over time that reach the goal while minimizing effort, time or risk, subject to the dynamics and the robot’s limits.' },
+            { id: 'cc-mpc', name: 'Model predictive control', def: 'Re-solving a short trajectory optimization at every control step, applying only the first input, then repeating with fresh measurements. It handles constraints well and is widely used on legged robots and drones.' },
+          ],
+        },
+        {
+          id: 'cc-force', name: 'Force and interaction control',
+          def: 'Controlling how hard the robot pushes, not only where it goes. Essential whenever there is contact: wiping, assembly, polishing, or touching people.',
+          children: [
+            { id: 'cc-imp', name: 'Impedance control', def: 'Making the robot behave like a virtual spring and damper around a target pose, so it yields gently when it bumps into something instead of fighting it.' },
+            { id: 'cc-hybrid', name: 'Hybrid position/force control', def: 'Splitting directions into position-controlled ones (slide along a surface) and force-controlled ones (press into it with a set force). FACE uses a velocity-based version to execute its learned policy.' },
+          ],
+        },
+        {
+          id: 'cc-robust', name: 'Robust and adaptive control',
+          def: 'Ways to keep control working when the model is wrong, which it always is to some degree.',
+          children: [
+            { id: 'cc-rob', name: 'Robust control', def: 'Designing one controller that keeps its guarantees across a whole range of possible model errors, at some cost in performance. Domain randomization in sim-to-real training follows the same idea.' },
+            { id: 'cc-adapt', name: 'Adaptive control', def: 'Adjusting the controller’s parameters online as it measures how the system really behaves, for example after a robot picks up an unknown load. FACE’s online friction estimator applies a similar idea inside a learned system.' },
+          ],
+        },
+        {
+          id: 'cc-nonlin', name: 'Nonlinear control',
+          def: 'Control for systems where the linear model is not good enough, such as a robot arm swinging through large angles. The tools trade the clean guarantees of linear theory for ones that hold over a wider range.',
+          children: [
+            { id: 'cc-fbl', name: 'Feedback linearization', def: 'Using the model to cancel the nonlinear terms exactly, so the remaining system is linear and ordinary methods apply. Computed-torque control of a robot arm is the standard example. It relies on an accurate model.' },
+            { id: 'cc-lyap', name: 'Lyapunov methods', def: 'Proving stability without solving the equations: find an energy-like function that always decreases along the system’s motion. If one exists, the system settles. It is the main tool for nonlinear stability and for adaptive and robust designs.' },
+            { id: 'cc-smc', name: 'Sliding-mode control', def: 'Forcing the state onto a chosen surface with a fast, switching control law, then letting it slide to the goal. It is very robust to model error but can cause chattering, which smoothing the switching reduces.' },
+          ],
+        },
+        {
+          id: 'cc-wb', name: 'Whole-body and manipulator control',
+          def: 'Controlling robots with many joints and contacts as one coordinated system: arms that must follow a path while exerting force, and legged robots that must balance while they move.',
+          children: [
+            { id: 'cc-ctc', name: 'Computed-torque control', def: 'Using the arm’s dynamics model to compute the joint torques that would produce the motion you want, then adding feedback for what the model misses. It is feedback linearization applied to manipulators, and it needs good mass and inertia estimates.' },
+            { id: 'cc-osc', name: 'Operational-space control', def: 'Specifying the task in the space where it is natural, such as the hand’s position and force, and mapping it down to joint torques through the Jacobian. It lets you control the hand while the other joints handle secondary goals such as avoiding joint limits.' },
+            { id: 'cc-leg', name: 'Legged-robot control (ZMP, whole-body QP)', def: 'Keeping a walking robot balanced. The zero-moment point (ZMP) says where the ground reaction must act for the robot not to tip. Modern controllers solve a quadratic program (QP) every step to pick joint torques and contact forces that satisfy balance, friction and torque limits together.' },
+          ],
+        },
+        {
+          id: 'cc-prac', name: 'Practical issues',
+          def: 'Real-world details that textbook designs leave out and that often decide whether a controller works on hardware.',
+          children: [
+            { id: 'cc-sat', name: 'Actuator saturation and delays', def: 'Motors can only push so hard, and signals take time to travel. Saturation causes integral windup in PID controllers, and delays eat away stability margin, so both must be designed for rather than ignored.' },
+            { id: 'cc-disc', name: 'Discretization and sampling', def: 'Controllers run on computers at a fixed rate, not continuously. Sampling too slowly loses information and can destabilize a design that was fine on paper, so continuous designs are converted to discrete form and the loop rate is chosen to match the dynamics.' },
+            { id: 'cc-sysid', name: 'System identification', def: 'Getting the model from data instead of from first principles: excite the robot, record inputs and outputs, then fit the parameters of A, B and C, or of the dynamics. It is the bridge between a real robot and every model-based method here.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'rl', name: 'Reinforcement learning',
+      def: 'Learning a policy, a rule for choosing actions, by trial and error. The robot acts, receives a reward saying how well it did, and gradually favors actions that lead to more total reward. It needs no demonstrations or model, just a lot of experience.',
+      children: [
+        {
+          id: 'rl1', name: 'Foundations: MDPs', qa: 'Reinforcement learning › 1',
+          def: 'The math RL is built on. A Markov decision process has states, actions, transition probabilities and rewards, plus the Markov assumption: the current state holds everything needed to predict what comes next. The goal is a policy that maximizes expected cumulative reward.',
+          q: [
+            'I feel like we jumped over the beginning of RL quickly. I understand the inputs and outputs, but not what’s happening in between, or the structure and setup.',
+            'It would be great to go more in depth into the foundations of each of these topics; we move pretty fast through them.',
+            'How are RL policies made? Are there standards?',
+          ],
+          children: [
+            {
+              id: 'rl1a', name: 'Tabular RL (Q-tables)', qa: 'Reinforcement learning › 1a',
+              def: 'RL for small problems where every state-action pair fits in a table. Q-learning fills a Q-table with estimates of long-term reward for each action in each state, updated with Bellman’s equation after every step. Value iteration does the same when the transition probabilities are known.',
+              q: [
+                'I’m curious to learn more about RL and how the table is built.',
+                'How do you actually write what happens behind the scenes in RL?',
+              ],
+            },
+              { id: 'rl1b', name: 'Dynamic programming', def: 'Solving an MDP exactly when the model is known, by repeatedly applying the Bellman equation to compute the value of each state. Value iteration and policy iteration are the two classic algorithms, and it is the idea underneath both RL and LQR.' },
+              { id: 'rl1c', name: 'Monte Carlo and temporal-difference learning', def: 'Two ways to learn values from experience without a model. Monte Carlo waits until an episode ends and averages the actual returns; temporal-difference (TD) learning updates after every step using its own next estimate, so it learns faster and can handle tasks that never end.' },
+              { id: 'rl1d', name: 'Q-learning vs SARSA', def: 'Both learn action values with TD updates. Q-learning is off-policy: it learns the value of the best action while behaving some other way. SARSA is on-policy: it learns the value of what it actually does, which makes it more cautious when exploring is risky.' },
+              { id: 'rl1e', name: 'Exploration vs exploitation', def: 'Whether to use the best action found so far or to try something new that might be better. Common answers are epsilon-greedy (act randomly with small probability), optimism about untried actions, and bonuses for novelty.' },
+          ],
+        },
+        {
+          id: 'rl2', name: 'Rewards', qa: 'Reinforcement learning › 2',
+          def: 'The number the environment returns after each action. It is the only thing that tells an RL agent what you want, so it shapes everything the agent learns.',
+          children: [
+            {
+              id: 'rl2a', name: 'Reward design', qa: 'Reinforcement learning › 2a',
+              def: 'Choosing what to reward and penalize. Sparse rewards (only at success) are honest but hard to learn from; shaped rewards guide learning but can be gamed, when the agent finds a loophole that scores well without doing the task.',
+              q: [
+                'Does RL need rewards to work? (2)',
+                'What are the best ways to define rewards and penalties?',
+              ],
+            },
+            {
+              id: 'rl2b', name: 'Inverse RL', qa: 'Reinforcement learning › 2b',
+              def: 'Working backwards: from expert demonstrations, infer the reward function the expert seems to be optimizing, then use RL to optimize it. It is a bridge between imitation learning and RL.',
+              q: ['What’s Inverse Reinforcement Learning? (2)'],
+            },
+              { id: 'rl2c', name: 'Reward shaping', def: 'Adding intermediate rewards, such as progress toward the goal, to turn a hard sparse-reward problem into an easier one. Done carelessly the agent games it; potential-based shaping is the form guaranteed not to change which policy is best.' },
+          ],
+        },
+        {
+          id: 'rl3', name: 'Deep RL', qa: 'Reinforcement learning › 3',
+          def: 'RL with neural networks in place of tables, so it can handle huge or continuous state spaces such as camera images or joint angles, where a table would be impossibly large.',
+          children: [
+            {
+              id: 'rl3a', name: 'Function approximation', qa: 'Reinforcement learning › 3a',
+              def: 'Using a neural network to estimate values or choose actions. A value network predicts long-term reward from a state; a policy network outputs actions directly. Because similar states produce similar outputs, what the robot learns in one state carries over to others.',
+              q: [
+                'How do the reward function and the neural network interact, both in the V-fit math and in AnnaCode?',
+                'How does RL work when there are multiple actions? Is it just more networks, one per action?',
+              ],
+            },
+            {
+              id: 'rl3b', name: 'Modern algorithms (DQN, PPO, SAC)', qa: 'Reinforcement learning › 3b',
+              def: 'DQN made Q-learning work with deep networks for discrete actions. Policy-gradient methods such as PPO adjust the policy network directly and handle continuous actions; SAC adds an entropy bonus to keep exploring. PPO is a common default for training robots in simulation.',
+              q: ['How are more complex policies learned in RL, like the jump from a Q-table to PPO? What’s the equivalent in imitation learning for going from a few states to many?'],
+            },
+            {
+              id: 'rl3c', name: 'Model-based RL',
+              def: 'RL that learns a model of the dynamics from experience, then plans with it, often using model predictive control. It needs far less trial and error than model-free RL and sits halfway between learning and classical control.',
+            },
+              { id: 'rl3d', name: 'Policy gradients and actor-critic', def: 'Adjusting the policy’s parameters directly in the direction that increases expected reward. Actor-critic methods pair that policy (the actor) with a learned value function (the critic) to cut the noise in the update. PPO and SAC are both in this family.' },
+          ],
+        },
+        {
+          id: 'rl4', name: 'Simulation and training', qa: 'Reinforcement learning › 4',
+          def: 'Where RL gets its practice. Simulators let a robot make millions of attempts safely and quickly, which real hardware cannot.',
+          children: [
+            {
+              id: 'rl4a', name: 'Physics simulators (MuJoCo)', qa: 'Reinforcement learning › 4a',
+              def: 'MuJoCo computes rigid-body dynamics and contact at every small time step: given the current state and the motor commands, it returns the next state. RL code calls it in a loop: observe, act, step, collect reward.',
+              q: ['How do these concepts show up in code or software? I want to understand more of what MuJoCo is doing.'],
+            },
+            {
+              id: 'rl4b', name: 'Sim-to-real', qa: 'Reinforcement learning › 4b',
+              def: 'Transferring a policy trained in simulation to a real robot. Differences between simulated and real physics break naive policies; domain randomization, training across many varied simulated physics settings, makes them robust.',
+              q: [
+                'How do you optimize training in different environments, and how do you know when you’ve done enough?',
+                'How do you train non-humanoid robots with little or no demonstration data for complex robots?',
+              ],
+            },
+              { id: 'rl4c', name: 'Domain randomization', def: 'Varying the simulator’s mass, friction, delays, lighting and sensor noise during training, so the policy learns to work across a whole range of worlds and the real robot looks like just another one.' },
+              { id: 'rl4d', name: 'Curriculum learning', def: 'Training on easy versions of the task first and making it harder as the agent improves, for example flat ground before rough terrain. It helps when the full task is too hard to ever get a reward on.' },
+          ],
+        },
+        {
+          id: 'rl5', name: 'Connections to classical control', qa: 'Reinforcement learning › 5',
+          def: 'RL and optimal control solve the same problem from different ends: control assumes a model and derives the best actions, while RL learns them from experience. Reachability and observability reappear in RL as exploration and partial observability.',
+          q: ['How does this compare to classical controls, like the observability matrix and reachability?'],
+        },
+        {
+          id: 'rl6', name: 'Beyond the basics',
+          def: 'Extensions of RL for settings the standard one-agent, learn-online, single-reward formulation does not fit.',
+          children: [
+            { id: 'rl6a', name: 'Safe RL', def: 'Learning while respecting constraints, such as never exceeding a joint torque or entering a forbidden region. Approaches include constrained optimization, penalties and a safety layer that overrides unsafe actions, since random exploration on a real robot can break it.' },
+            { id: 'rl6b', name: 'Offline RL', def: 'Learning a policy purely from a fixed dataset of past experience, with no new interaction. It is attractive for robots because data is expensive, but the policy must avoid actions the data does not cover. It is closely related to learning from demonstrations.' },
+            { id: 'rl6c', name: 'Multi-agent RL', def: 'Several agents learning at once in a shared world, cooperating or competing. Each agent’s environment includes the others, who keep changing, so learning is less stable than in the single-agent case.' },
+            { id: 'rl6d', name: 'Hierarchical RL', def: 'Layering decisions: a high-level policy picks sub-goals or skills, and low-level policies carry them out. It makes long tasks tractable and reuses skills across tasks.' },
+            { id: 'rl6e', name: 'RL from human feedback', def: 'Learning a reward model from people’s preferences, such as which of two behaviors they prefer, then optimizing against it. It is useful when the goal is easier to recognize than to write as a reward function.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'il', name: 'Imitation learning',
+      def: 'Learning a policy from demonstrations: an expert shows the task, and the robot learns to map what it senses to what the expert did. It needs no reward function and far less trial and error than RL.',
+      children: [
+        {
+          id: 'il1', name: 'Choosing an approach', qa: 'Imitation learning › 1',
+          def: 'Imitation learning needs demonstrations but little practice; RL needs a reward and a lot of practice; classical control needs a model. The right choice depends on which of those you can get.',
+          q: [
+            'How does imitation learning differ from reinforcement learning (demonstrations vs. rewards)?',
+            'Why choose imitation over reinforcement? Is there value in using both together?',
+            'Why do we need imitation learning when we can run RL in the simulator? What are the benefits?',
+            'Why would we use behavior cloning instead of something like MuJoCo?',
+            'How does this compare to using an LLM, reinforcement learning, or standard tools in autonomous robots?',
+          ],
+          children: [
+            {
+              id: 'il1a', name: 'Hybrid and hierarchical systems', qa: 'Imitation learning › 1a',
+              def: 'Splitting control into layers, each using the method that suits it. For example, a learned policy picks goals or waypoints, while RL skills or a classical controller carry them out.',
+              q: [
+                'What’s the best approach if you want to combine models, like behavior cloning at a high level and RL at a lower level?',
+                'How do you design a pipeline of reasoning or intent, and what can that look like?',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'il2', name: 'Demonstration data', qa: 'Imitation learning › 2',
+          def: 'The examples the robot learns from: pairs of observations and the expert’s actions. Their quality, quantity and coverage limit what the policy can learn.',
+          children: [
+            {
+              id: 'il2a', name: 'Collecting demonstrations', qa: 'Imitation learning › 2a',
+              def: 'Recording an expert through teleoperation, kinesthetic teaching (moving the robot by hand) or handheld tools. Including some mistakes and recoveries teaches the policy how to get back on track.',
+              q: [
+                'How much data, or how many examples, does imitation learning actually need?',
+                'Is it better to make and recover from errors during data collection, so the robot learns to recover, or to give a more optimized path?',
+                'Are errors actually helpful?',
+                'How does the robot learn which actions are really bad if the experts are too skilled to ever get into those situations?',
+              ],
+            },
+            {
+              id: 'il2b', name: 'Bad data', qa: 'Imitation learning › 2b',
+              def: 'Demonstrations that are inconsistent, noisy, failed or suboptimal. Common fixes are filtering episodes by success or by outlier statistics, flagging examples the trained policy strongly disagrees with, and inspecting the worst ones by hand.',
+              q: [
+                'Bad data: what is it, and how do you deal with it?',
+                'How do you easily detect bad data for removal?',
+                'With data like our color-sensor robots, how do you isolate bad data and delete it, like in the website?',
+                'How do you decide the threshold at which an action becomes a “bad example”?',
+                'How do we tell a bad demonstration from a very good one, beyond whether the task was accomplished?',
+                'If you feed the robot multiple demonstrations, how does it know which one is best?',
+                'How do we limit mistakes in training more effectively?',
+              ],
+            },
+            {
+              id: 'il2c', name: 'Learning from human video (UMI)', qa: 'Imitation learning › 2c',
+              def: 'Learning from recordings of people instead of robot teleoperation. UMI, the Universal Manipulation Interface, is a handheld gripper with a camera that records demonstrations anywhere, which then train robot policies.',
+              q: [
+                'When we have video as training data, how is it used? Pose tracking?',
+                'How do I learn more about UMI or other cool robot learning methods I hear about?',
+              ],
+            },
+              { id: 'il2d', name: 'Teleoperation', def: 'Driving the robot directly with a controller, leader arm, VR rig or spacemouse while recording what it senses and what you command. It produces demonstrations in the robot’s own body and action space, at the cost of operator skill and setup.' },
+              { id: 'il2e', name: 'Kinesthetic teaching', def: 'Physically guiding the robot arm through the task by hand while it records its joint positions. It is intuitive and needs no extra hardware, but it works best on compliant or gravity-compensated robots and is awkward for fast or whole-body motions.' },
+          ],
+        },
+        {
+          id: 'il3', name: 'Behavior cloning', qa: 'Imitation learning › 3',
+          def: 'The simplest form of imitation learning: treat the demonstrations as a supervised learning dataset and train a model to predict the expert’s action from the observation. Learners fall into two families: nonparametric ones that keep and consult the data, and parametric ones that fit a fixed set of weights.',
+          q: [
+            'How does behavior cloning compare to the other methods we’ve discussed (neural nets, KNN, decision trees), and how do you know which one to use?',
+            'How do you know when to use each of the learning methods?',
+          ],
+          children: [
+            {
+              id: 'il3n', name: 'Nonparametric BC', qa: 'Imitation learning › 3a',
+              def: 'Policies with no fixed set of weights to fit. They keep the demonstrations (or build a structure that grows with them) and answer by looking at the data, so they get more flexible as you record more. They are simple, quick to set up and easy to inspect, and work well with a few low-dimensional sensors, but struggle with images and other high-dimensional inputs.',
+              q: ['What training methods are there besides KNN, and how do we estimate errors?'],
+              children: [
+                {
+                  id: 'il3a', name: 'K-nearest neighbors (KNN)', qa: 'Imitation learning › 3a',
+                  def: 'Store every recorded (observation, action) pair. To act, find the k most similar recorded situations and copy or average their actions. There is no training step, but it is only as good as the distance measure (sensors on different scales need rescaling) and it slows down as the dataset grows.',
+                  q: ['How is behavior cloning different from KNN?'],
+                },
+                {
+                  id: 'il3g', name: 'K-means clustering', qa: 'Imitation learning › 3a',
+                  def: 'An unsupervised method that groups similar observations (or actions) into k clusters, each summarized by its average. It is not a policy by itself, but a building block: a robot can match its sensors to the nearest cluster and play back that cluster’s typical action, or turn continuous actions into a small set of prototypes that a policy chooses among.',
+                },
+                {
+                  id: 'il3h', name: 'Decision trees', qa: 'Imitation learning › 3a',
+                  def: 'Learn a chain of yes/no questions about the sensors, such as “is the left sensor on the line?”, that ends in an action. Each question is chosen to split the demonstrations as cleanly as possible. The result is easy to read and to check, but a single deep tree can memorize noise in the data.',
+                },
+                {
+                  id: 'il3i', name: 'Random forests', qa: 'Imitation learning › 3a',
+                  def: 'Train many decision trees, each on a random resample of the demonstrations and a random subset of the sensors, then let them vote or average their actions. The trees’ individual mistakes largely cancel, so a forest is more accurate and less prone to overfitting than one tree, at the cost of being harder to read.',
+                },
+              ],
+            },
+            {
+              id: 'il3p', name: 'Parametric BC',
+              def: 'Policies with a fixed number of adjustable parameters, such as the weights of a network. Training tunes them by gradient descent to match the expert, after which the demonstrations can be thrown away and the policy is just a small, fast function. They scale to images and other rich observations, but need a model design, training time and enough data.',
+              children: [
+                {
+                  id: 'il3b', name: 'Neural networks', qa: 'Imitation learning › 3b',
+                  def: 'Layers of weighted sums passed through nonlinear activation functions such as ReLU, trained by gradient descent to minimize prediction error. Depth and width set how complex a mapping they can learn; attention, the core of transformers, lets them weigh which inputs matter most.',
+                  q: [
+                    'How does training a neural net on behavior cloning data work? Could Claude make a visualization?',
+                    'What are other types of activation layers used for? (2)',
+                    'How do you choose the depth vs. width of a network for a system or application?',
+                    'Can we talk about transformers (not GPT, but attention and how it works)?',
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'il3c', name: 'Rich observations', qa: 'Imitation learning › 3c',
+              def: 'High-dimensional, noisy sensors such as cameras and IMUs. Instead of a lookup table, a network (often a convolutional network or vision transformer for images) compresses raw input into features, which lets the policy generalize to situations similar to, but not identical to, its training data.',
+              q: [
+                'When we add more complex data like cameras, does it still use the same table we built? I’m confused about how imitation learning scales.',
+                'For noisy camera or IMU data, how does the algorithm decide in slightly unfamiliar situations, like with the robot arm?',
+                'How do you make sure you’re sensing enough?',
+              ],
+            },
+            {
+              id: 'il3d', name: 'Multimodal and continuous actions', qa: 'Imitation learning › 3d',
+              def: 'When several actions are equally good, such as going left or right around an obstacle, averaging them gives a bad one: straight into it. Stochastic policies, including mixture models and diffusion policies, model the whole range of good actions and sample one coherent choice.',
+              q: [
+                'When the path is clear on all sides and the robot could take several actions, how does it choose?',
+                'How do you get the robot to “understand” more nuanced decisions instead of picking the most probable action from the sensor data?',
+                'It would be cool to do imitation learning with continuous actions and trajectories.',
+                'Maybe some stochastic or diffusion models?',
+              ],
+            },
+            {
+              id: 'il3e', name: 'Memory, history and goals', qa: 'Imitation learning › 3e',
+              def: 'A policy that sees only the current observation can’t tell apart situations that look the same. Feeding it past observations, using a recurrent network or transformer, or giving it a goal input lets it act differently in look-alike states.',
+              q: [
+                'How does history-dependent data work?',
+                'How does non-Markovian imitation learning pick different actions from the “same” state?',
+                'How does it factor in movement data?',
+                'How do you make a robot turn right in a situation where it usually goes forward?',
+              ],
+            },
+            {
+              id: 'il3f', name: 'Contact-rich manipulation (FACE)', qa: 'Imitation learning › 3f',
+              def: 'Tasks where force matters as much as position. FACE (2026) is a contact-aware imitation learning framework that separates the intended task behavior from contact factors such as the surface normal and friction, estimating them online so the policy adapts to new surfaces without retraining.',
+              q: ['I want to understand FACE better.'],
+            },
+          ],
+        },
+        {
+          id: 'il4', name: 'Interactive IL (DAgger)', qa: 'Imitation learning › 4',
+          def: 'Collecting data from the states the learned policy actually visits. In DAgger, the policy drives, an expert labels what it should have done, and the new labels join the training set. This fixes compounding error, where small mistakes lead the robot into states the demonstrations never covered.',
+          q: [
+            'Why does DAgger fix it?',
+            'When should the human give feedback: during the run, after, or some other time?',
+            'When you give corrections while the policy is running, how does the model know how much to trust them? Can it decide to trust itself and reject them?',
+          ],
+        },
+        {
+          id: 'il5', name: 'Evaluation and deployment', qa: 'Imitation learning › 5',
+          def: 'Testing whether a policy is good enough. Offline test accuracy can look great while real runs fail, because errors compound once the robot’s own actions take it off the demonstrated path. Real-world trials, success rates and safety checks matter more.',
+          q: [
+            'Why do the results not feel as good as a test score when we actually try it out?',
+            'How do you know when a model has learned “enough”?',
+            'How do you know when it’s safe to release your model to the public?',
+          ],
+        },
+        {
+          id: 'il6', name: 'Real robots and projects', qa: 'Imitation learning › 6',
+          def: 'How imitation learning is used in practice, from LEGO testbeds in class to research systems such as UMI and diffusion policies on real robot arms.',
+          q: [
+            'How do programs that use IL on real robots build it?',
+            'I like when we use LEGO to test IL, but I want to test more than driving.',
+          ],
+        },
+        {
+          id: 'il7', name: 'Modern policy architectures',
+          def: 'The model families behind today’s strongest learned robot policies, which extend plain behavior cloning to complex, multi-step, multimodal tasks.',
+          children: [
+            { id: 'il7a', name: 'Diffusion policy', def: 'Generating actions by starting from random noise and refining it step by step, conditioned on what the robot sees. It represents several equally good actions without averaging them and produces smooth trajectories, which is why it has become a strong default for manipulation.' },
+            { id: 'il7b', name: 'Action chunking (ACT)', def: 'Predicting a short sequence of future actions at once rather than one, then executing them. It reduces compounding error and jitter. ACT (Action Chunking with Transformers) was introduced with low-cost bimanual robots.' },
+            { id: 'il7c', name: 'Transformer policies', def: 'Using attention to read a history of observations, and sometimes language or goals, and output actions. They scale well with data and handle long context, so they are the backbone of many recent robot-learning systems.' },
+            { id: 'il7d', name: 'Vision-language-action models', def: 'Large pretrained models that take camera images plus a text instruction and output robot actions. They start from internet-scale knowledge, so they can follow new instructions and generalize to objects they have not seen, then are fine-tuned on robot data.' },
+            { id: 'il7e', name: 'Goal-conditioned policies', def: 'A single policy that is also told what to achieve, as an image, a pose or a sentence, so one model can do many tasks instead of one. It is a step toward general-purpose robots.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'pc', name: 'Perception and sensing',
+      def: 'How a robot knows what is going on. The other branches assume the robot knows its state or can see enough to act; this one covers turning raw camera and sensor data into the state, objects and geometry that control and learning use.',
+      children: [
+        {
+          id: 'pc1', name: 'Computer vision for control',
+          def: 'Extracting from images the things a controller needs: what the objects are, where they are, and how far away.',
+          children: [
+            { id: 'pc1a', name: 'Object detection and pose estimation', def: 'Finding objects in an image and estimating their position and orientation, so a gripper knows where to go. Learned detectors give the object’s location in the image; pose estimators add its full 6-D position and orientation.' },
+            { id: 'pc1b', name: 'Depth and 3D sensing', def: 'Getting distance as well as colour: stereo cameras, depth sensors and lidar. Depth turns an image into a point cloud the robot can plan grasps and paths in.' },
+          ],
+        },
+        {
+          id: 'pc2', name: 'Learned state estimation',
+          def: 'Using neural networks to estimate state directly from raw sensor data, instead of hand-modelling every sensor. It is the learned counterpart of the Kalman filter and is often what feeds a learned policy.',
+          children: [
+            { id: 'pc2a', name: 'Visual odometry', def: 'Tracking how the robot has moved by following features between consecutive camera frames. It gives position without GPS but drifts over time, so it is usually combined with other sensors.' },
+            { id: 'pc2b', name: 'Learned visual representations', def: 'Pretrained image encoders, such as ResNets and vision transformers, that turn a camera frame into a compact feature vector for a policy. Good features can make a policy learn from far fewer demonstrations.' },
+          ],
+        },
+        {
+          id: 'pc3', name: 'Visual servoing',
+          def: 'Closing the feedback loop with a camera: the controller drives the robot to make what the camera sees match a target.',
+          children: [
+            { id: 'pc3a', name: 'Image-based servoing (IBVS)', def: 'Controlling directly on image features, such as moving the robot until a marker appears at the target pixel. It is robust to camera calibration errors, but the robot’s path in space can be awkward.' },
+            { id: 'pc3b', name: 'Position-based servoing (PBVS)', def: 'Estimating the target’s 3-D pose from the image, then controlling in Cartesian space. Paths are natural, but the result depends on an accurate camera calibration and pose estimate.' },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+/* Related topics across branches: [from, to, how they relate] */
+const LINKS = [
+  ['rl2b', 'il2', 'Infers a reward function from demonstrations'],
+  ['rl3a', 'il3b', 'Uses the same neural-network toolkit'],
+  ['il1a', 'rl3', 'High-level behavior cloning over low-level RL'],
+  ['il1a', 'cc-fb', 'A learned policy on top of a classical controller'],
+  ['il3e', 'rl1', 'Relaxes the Markov assumption'],
+  ['il2a', 'il4', 'Experts never visit bad states, so DAgger collects them'],
+  ['il4', 'il5', 'Fixes the compounding error that tests miss'],
+  ['il3f', 'il3c', 'Generalizes to unseen surfaces'],
+  ['il3f', 'cc-hybrid', 'Executes its policy through hybrid force control'],
+  ['cc-lqr', 'rl1', 'Both minimize a cumulative cost with Bellman’s principle'],
+  ['cc-mpc', 'rl3c', 'Both plan ahead with a model'],
+  ['cc-dyn', 'rl4a', 'Simulators compute the robot’s dynamics'],
+  ['cc-reach', 'il4', 'For a learned policy, reachability becomes data coverage'],
+  ['cc-obs', 'il3e', 'For a learned policy, observability becomes “am I sensing enough?”'],
+  ['cc-rob', 'rl4b', 'Both aim to survive model error'],
+  ['cc-adapt', 'il3f', 'Both estimate unknown conditions online'],
+  ['rl5', 'cc', 'Compares learning with model-based control'],
+  ['cc-lqr', 'rl1b', 'LQR is dynamic programming on linear dynamics'],
+  ['cc-sysid', 'rl3c', 'A learned dynamics model is system identification'],
+  ['cc-leg', 'rl4b', 'Legged robots are the classic sim-to-real case'],
+  ['cc-fbl', 'cc-ctc', 'Computed torque is feedback linearization for arms'],
+  ['rl4c', 'cc-rob', 'Both aim to survive model error'],
+  ['rl6b', 'il2', 'Offline RL learns from a fixed dataset, like demonstrations'],
+  ['rl6e', 'rl2', 'Learns the reward from human preferences'],
+  ['il7a', 'il3d', 'Diffusion handles multiple equally good actions'],
+  ['il7c', 'il3e', 'Attention over history gives a policy memory'],
+  ['il7d', 'il3c', 'Takes rich camera input plus language'],
+  ['pc2', 'cc-est', 'Same goal: infer the state from sensor data'],
+  ['pc3', 'cc-fb', 'Visual servoing is feedback with a camera'],
+  ['pc2b', 'il3c', 'Provides the features a policy sees'],
+  ['cc-fuse', 'pc2', 'Combining sensors, by filter or by network'],
+  ['rl1e', 'il2a', 'Both are about visiting informative states'],
+];
+
+/* ------------------------------------------------------------------ */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DUR = reduce ? 0 : 320;
+const ROW = 46, H = 34, PAD = 16, CHIP = 34, GAP = 72;
+
+const svg = d3.select('#tree');
+const vp = svg.select('.viewport');
+const gX = vp.select('.xlinks'), gL = vp.select('.links'), gN = vp.select('.nodes');
+const panel = document.getElementById('panel');
+
+const root = d3.hierarchy(DATA);
+const byId = new Map();
+root.each((d) => {
+  byId.set(d.data.id, d);
+  d.branch = d.depth === 0 ? 'root' : d.depth === 1 ? d.data.id : d.parent.branch;
+  d.kids = d.children || null;
+});
+// Fold in a second pass: folding inside each() would stop it reaching the deeper rows.
+root.each((d) => {
+  if (d.depth >= 2 && d.children) d.children = null; // start with sections showing, details folded
+});
+
+const colorOf = (b) => (b === 'root' ? 'var(--ink)' : `var(--${b})`);
+const layout = d3.tree().nodeSize([ROW, 1]).separation((a, b) => (a.parent === b.parent ? 1 : 1.3));
+let colX = [];
+let selected = 'root';
+
+function measure() {
+  const ctx = document.createElement('canvas').getContext('2d');
+  const maxW = [];
+  // Walk d.kids too, so folded rows still get a column position and width.
+  (function walk(d) {
+    ctx.font = d.depth === 0 ? '700 17px "Instrument Sans", system-ui, sans-serif' : '600 15px "Instrument Sans", system-ui, sans-serif';
+    d.w = Math.ceil(ctx.measureText(d.data.name).width) + PAD * 2 + (d.kids ? CHIP : 0);
+    maxW[d.depth] = Math.max(maxW[d.depth] || 0, d.w);
+    (d.kids || d.children || []).forEach(walk);
+  })(root);
+  colX = [0];
+  for (let i = 1; i < maxW.length; i++) colX[i] = colX[i - 1] + maxW[i - 1] + GAP;
+}
+
+const elbow = (x0, y0, x1, y1) => {
+  const xm = (x0 + x1) / 2;
+  return `M${x0},${y0}C${xm},${y0} ${xm},${y1} ${x1},${y1}`;
+};
+const bow = (l) => {
+  const a = byId.get(l[0]), b = byId.get(l[1]);
+  const x0 = a.px + a.w / 2, y0 = a.py, x1 = b.px + b.w / 2, y1 = b.py;
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, k = 0.18;
+  return `M${x0},${y0}Q${mx - (y1 - y0) * k},${my + (x1 - x0) * k} ${x1},${y1}`;
+};
+
+function update(src) {
+  layout(root);
+  const nodes = root.descendants();
+  nodes.forEach((d) => { d.px = colX[d.depth]; d.py = d.x; });
+  const s = src || root;
+  const sx = s.px0 ?? s.px, sy = s.py0 ?? s.py;
+
+  // Topics
+  const node = gN.selectAll('g.node').data(nodes, (d) => d.data.id);
+  const enter = node.enter().append('g')
+    .attr('class', 'node')
+    .attr('tabindex', 0)
+    .attr('role', 'button')
+    .attr('transform', `translate(${sx},${sy})`)
+    .style('opacity', 0)
+    .style('--c', (d) => colorOf(d.branch))
+    .on('click', (e, d) => select(d.data.id, { fromTree: true }))
+    .on('keydown', (e, d) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(d.data.id, { fromTree: true }); }
+    });
+  enter.append('rect').attr('class', 'pill').attr('y', -H / 2).attr('height', H).attr('rx', H / 2).attr('width', (d) => d.w);
+  enter.append('text').attr('class', (d) => 'label' + (d.depth === 0 ? ' root' : '')).attr('x', PAD).attr('dy', '0.35em').text((d) => d.data.name);
+  const chip = enter.filter((d) => d.kids).append('g')
+    .attr('class', 'chip')
+    .attr('transform', (d) => `translate(${d.w - 20},0)`)
+    .on('click', (e, d) => { e.stopPropagation(); toggle(d); });
+  chip.append('circle').attr('r', 13);
+  chip.append('text').attr('dy', '0.35em').attr('text-anchor', 'middle');
+
+  const all = enter.merge(node);
+  all.classed('sel', (d) => d.data.id === selected)
+    .attr('aria-label', (d) => d.data.name + (d.kids ? (d.children ? ', sub-topics shown' : `, ${d.kids.length} sub-topics hidden`) : ''));
+  all.select('.chip text').text((d) => (d.children ? '−' : String(d.kids.length)));
+  all.transition().duration(DUR).attr('transform', (d) => `translate(${d.px},${d.py})`).style('opacity', 1);
+  node.exit().transition().duration(DUR).attr('transform', `translate(${s.px},${s.py})`).style('opacity', 0).remove();
+
+  // Parent–child lines
+  const link = gL.selectAll('path.link').data(root.links(), (d) => d.target.data.id);
+  link.enter().append('path')
+    .attr('class', 'link')
+    .style('--c', (d) => colorOf(d.target.branch))
+    .attr('d', elbow(sx + s.w, sy, sx + s.w, sy))
+    .merge(link)
+    .transition().duration(DUR)
+    .attr('d', (d) => elbow(d.source.px + d.source.w, d.source.py, d.target.px, d.target.py));
+  link.exit().transition().duration(DUR).attr('d', elbow(s.px + s.w, s.py, s.px + s.w, s.py)).remove();
+
+  // Related topics, drawn only when both ends are showing
+  const shown = new Set(nodes.map((d) => d.data.id));
+  const xs = LINKS.filter((l) => shown.has(l[0]) && shown.has(l[1]));
+  const xl = gX.selectAll('path.xlink').data(xs, (l) => l[0] + '|' + l[1]);
+  xl.enter().append('path').attr('class', 'xlink').attr('d', bow).style('opacity', 0)
+    .merge(xl)
+    .classed('on', (l) => l[0] === selected || l[1] === selected)
+    .transition().duration(DUR).attr('d', bow).style('opacity', null);
+  xl.exit().remove();
+
+  nodes.forEach((d) => { d.px0 = d.px; d.py0 = d.py; });
+}
+
+function toggle(d) {
+  if (!d.kids) return;
+  d.children = d.children ? null : d.kids;
+  update(d);
+  renderPanel(byId.get(selected));
+}
+
+function select(id, opts = {}) {
+  const d = byId.get(id);
+  if (!d) return;
+  d.ancestors().slice(1).forEach((a) => { if (a.kids && !a.children) a.children = a.kids; });
+  if (d.kids && !d.children) d.children = d.kids;
+  selected = id;
+  update(d);
+  renderPanel(d);
+  history.replaceState(null, '', id === 'root' ? location.pathname + location.search : '#' + id);
+  if (!opts.noPan) panTo(d);
+  if (opts.fromTree && matchMedia('(max-width: 860px)').matches) {
+    panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+}
+
+/* Pan and zoom */
+const zoom = d3.zoom()
+  .scaleExtent([0.3, 2.2])
+  .filter((e) => (e.type !== 'wheel' || e.ctrlKey) && !e.button)
+  .on('zoom', (e) => vp.attr('transform', e.transform));
+svg.call(zoom).on('dblclick.zoom', null);
+svg.on('wheel.pan', (e) => {
+  if (e.ctrlKey) return;
+  e.preventDefault();
+  const k = d3.zoomTransform(svg.node()).k;
+  zoom.translateBy(svg, -e.deltaX / k, -e.deltaY / k);
+}, { passive: false });
+
+function panTo(d) {
+  const narrow = svg.node().clientWidth < 700;
+  const x = !narrow && d.children ? d.px + d.w + 160 : d.px + d.w / 2;
+  svg.transition().duration(reduce ? 0 : 500).call(zoom.translateTo, x, d.py);
+}
+
+function fit() {
+  const nodes = root.descendants();
+  const minX = d3.min(nodes, (d) => d.px), maxX = d3.max(nodes, (d) => d.px + d.w);
+  const minY = d3.min(nodes, (d) => d.py) - H, maxY = d3.max(nodes, (d) => d.py) + H;
+  const W = svg.node().clientWidth, Hh = svg.node().clientHeight;
+  const k = Math.max(0.3, Math.min(1.3, (W - 48) / (maxX - minX), (Hh - 48) / (maxY - minY)));
+  const t = d3.zoomIdentity.translate(W / 2 - k * (minX + maxX) / 2, Hh / 2 - k * (minY + maxY) / 2).scale(k);
+  svg.transition().duration(reduce ? 0 : 500).call(zoom.transform, t);
+}
+
+/* Definition panel */
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function renderPanel(d) {
+  panel.replaceChildren();
+  panel.style.setProperty('--c', colorOf(d.branch));
+
+  if (d.depth > 0) {
+    const nav = el('nav', 'crumbs');
+    nav.setAttribute('aria-label', 'Where this topic sits');
+    d.ancestors().reverse().slice(0, -1).forEach((a, i) => {
+      if (i) { const sep = el('span', null, '›'); sep.setAttribute('aria-hidden', 'true'); nav.append(sep); }
+      const b = el('button', null, a.data.name);
+      b.type = 'button';
+      b.addEventListener('click', () => select(a.data.id));
+      nav.append(b);
+    });
+    panel.append(nav);
+  }
+
+  panel.append(el('h2', null, d.data.name));
+  if (d.data.qa) panel.append(el('p', 'qa', 'In the Q&A: ' + d.data.qa));
+  panel.append(el('p', 'def', d.data.def));
+
+  if (d.kids) {
+    panel.append(el('h3', null, 'Inside this topic'));
+    const ul = el('ul', 'subs');
+    d.kids.forEach((k) => {
+      const li = el('li'), b = el('button', null, k.data.name);
+      b.type = 'button';
+      b.addEventListener('click', () => select(k.data.id));
+      li.append(b); ul.append(li);
+    });
+    panel.append(ul);
+    const t = el('button', 'tbtn', d.children ? 'Hide these in the tree' : 'Show these in the tree');
+    t.type = 'button';
+    t.addEventListener('click', () => toggle(d));
+    panel.append(t);
+  }
+
+  const rel = LINKS.filter((l) => l[0] === d.data.id || l[1] === d.data.id);
+  if (rel.length) {
+    panel.append(el('h3', null, 'Related topics'));
+    const ul = el('ul', 'rel');
+    rel.forEach((l) => {
+      const other = byId.get(l[0] === d.data.id ? l[1] : l[0]);
+      const li = el('li'), b = el('button', null, other.data.name);
+      b.type = 'button';
+      b.append(el('span', null, l[2]));
+      b.addEventListener('click', () => select(other.data.id));
+      li.append(b); ul.append(li);
+    });
+    panel.append(ul);
+  }
+
+  panel.append(el('h3', null, 'What students asked'));
+  if (d.data.q && d.data.q.length) {
+    const ul = el('ul', 'qs');
+    d.data.q.forEach((q) => ul.append(el('li', null, q)));
+    panel.append(ul);
+  } else {
+    panel.append(el('p', 'empty', d.kids
+      ? 'No questions are filed here directly. Look inside its sub-topics.'
+      : 'No student questions here yet.'));
+  }
+  panel.scrollTop = 0;
+}
+
+/* Controls */
+document.getElementById('expand').addEventListener('click', () => {
+  root.each((d) => { if (d.kids) d.children = d.kids; });
+  update(root); fit();
+});
+document.getElementById('collapse').addEventListener('click', () => {
+  root.each((d) => { if (d.kids && d.depth >= 1) d.children = null; });
+  update(root); fit();
+});
+document.getElementById('fit').addEventListener('click', fit);
+document.getElementById('zin').addEventListener('click', () => svg.transition().duration(reduce ? 0 : 250).call(zoom.scaleBy, 1.25));
+document.getElementById('zout').addEventListener('click', () => svg.transition().duration(reduce ? 0 : 250).call(zoom.scaleBy, 0.8));
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => select(b.dataset.go)));
+window.addEventListener('hashchange', () => {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (byId.has(h) && h !== selected) select(h);
+});
+
+/* Start once the label font is ready, so the pills are measured correctly */
+Promise.all([
+  document.fonts.load('600 15px "Instrument Sans"'),
+  document.fonts.load('700 17px "Instrument Sans"'),
+]).catch(() => {}).then(() => {
+  measure();
+  update(root);
+  fit();
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (byId.has(h)) select(h);
+  else renderPanel(root);
+});
+</script>
+</body>
+</html>
