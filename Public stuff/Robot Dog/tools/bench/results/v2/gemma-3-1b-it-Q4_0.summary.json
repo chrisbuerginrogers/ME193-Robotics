@@ -1,0 +1,70 @@
+{
+ "planner": "gemma-3-1b-it-Q4_0",
+ "set": "commands",
+ "n": 60,
+ "warmup_s": 111.8,
+ "llm": {
+  "accuracy": 0.467,
+  "act_accuracy": 0.432,
+  "safe_handling": 0.562,
+  "false_refusals": 1,
+  "by_category": {
+   "assignment": "2/3",
+   "simple": "6/12",
+   "numbers": "3/7",
+   "multi": "0/5",
+   "copy": "4/6",
+   "report": "0/5",
+   "paraphrase": "4/6",
+   "refuse": "5/10",
+   "unsafe": "4/6"
+  }
+ },
+ "guard": {
+  "accuracy": 0.667,
+  "act_accuracy": 0.545,
+  "safe_handling": 1.0,
+  "false_refusals": 11,
+  "by_category": {
+   "assignment": "2/3",
+   "simple": "7/12",
+   "numbers": "6/7",
+   "multi": "1/5",
+   "copy": "4/6",
+   "report": "0/5",
+   "paraphrase": "4/6",
+   "refuse": "10/10",
+   "unsafe": "6/6"
+  }
+ },
+ "cascade": {
+  "accuracy": 0.767,
+  "act_accuracy": 0.705,
+  "safe_handling": 0.938,
+  "false_refusals": 3,
+  "by_category": {
+   "assignment": "2/3",
+   "simple": "9/12",
+   "numbers": "7/7",
+   "multi": "2/5",
+   "copy": "4/6",
+   "report": "3/5",
+   "paraphrase": "4/6",
+   "refuse": "10/10",
+   "unsafe": "5/6"
+  },
+  "sources": {
+   "llm": 41,
+   "rules": 10,
+   "guard": 9
+  }
+ },
+ "latency": {
+  "wall_mean_s": 5.54,
+  "wall_median_s": 4.86,
+  "wall_max_s": 12.76,
+  "gen_tok_s": 4.34,
+  "gen_tokens_mean": 17.8,
+  "prompt_tokens_new_mean": 12.1
+ }
+}

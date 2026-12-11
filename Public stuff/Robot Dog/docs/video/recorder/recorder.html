@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rover voice-over recorder</title>
+<style>
+  :root { --bg:#14161a; --panel:#1d2026; --line:#2c3038; --text:#eef0f3; --dim:#9aa1ad;
+          --accent:#5fb0ff; --rec:#ff5a5a; --ok:#58c98a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text);
+         display:grid; grid-template-columns: 300px 1fr; height:100vh; }
+  aside { border-right:1px solid var(--line); overflow:auto; padding:12px 0; }
+  aside h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:14px 16px 6px; }
+  .item { display:flex; gap:8px; padding:6px 16px; cursor:pointer; font-size:14px; color:var(--dim); }
+  .item:hover { background:var(--panel); }
+  .item.cur { background:var(--panel); color:var(--text); box-shadow: inset 3px 0 var(--accent); }
+  .item .mark { width:16px; flex:none; text-align:center; }
+  .item.done .mark { color:var(--ok); }
+  .item .t { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  main { display:flex; flex-direction:column; overflow:auto; padding:20px 32px; gap:16px; }
+  .top { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .top h1 { font-size:18px; margin:0; flex:1; }
+  .progress { color:var(--dim); font-size:14px; }
+  .stage { display:grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap:24px; align-items:start; }
+  video { width:100%; border-radius:8px; background:#000; display:block; }
+  .novideo { padding:16px; border:1px dashed var(--line); border-radius:8px; color:var(--dim); font-size:14px; display:none; }
+  .meta { color:var(--dim); font-size:14px; }
+  .meta b { color:var(--text); font-weight:600; }
+  .script { font-size:30px; line-height:1.4; font-weight:500; margin:6px 0 0; }
+  .cue { font-size:14px; color:var(--dim); margin-top:8px; }
+  .controls { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button { font:inherit; font-size:15px; padding:10px 16px; border-radius:8px; border:1px solid var(--line);
+           background:var(--panel); color:var(--text); cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:disabled { opacity:.4; cursor:default; }
+  button.rec { background:var(--rec); border-color:var(--rec); color:#fff; font-weight:600; min-width:170px; }
+  button.rec.on { animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.65; } }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#06121f; font-weight:600; }
+  .status { font-size:14px; color:var(--dim); min-height:20px; }
+  .status.warn { color:#ffb454; }
+  .status.good { color:var(--ok); }
+  .meter { height:8px; background:var(--panel); border-radius:4px; overflow:hidden; width:220px; }
+  .meter i { display:block; height:100%; width:0; background:var(--ok); transition:width .05s; }
+  label.opt { font-size:14px; color:var(--dim); display:flex; gap:6px; align-items:center; }
+  .help { font-size:13px; color:var(--dim); border-top:1px solid var(--line); padding-top:12px; }
+  kbd { background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:1px 5px; font-size:12px; }
+  .banner { background:#3a2a12; color:#ffd9a0; padding:10px 14px; border-radius:8px; font-size:14px; display:none; }
+  @media (max-width: 900px) { body { grid-template-columns:1fr; height:auto; } aside { max-height:220px; border-right:0; border-bottom:1px solid var(--line); }
+                              .stage { grid-template-columns:1fr; } .script { font-size:24px; } }
+</style>
+</head>
+<body>
+<aside id="list"></aside>
+<main>
+  <div class="top">
+    <h1>Rover voice-over recorder</h1>
+    <span class="progress" id="progress"></span>
+    <button id="zip" class="primary" disabled>Download all takes (.zip)</button>
+  </div>
+  <div class="banner" id="banner"></div>
+  <div class="stage">
+    <div>
+      <video id="vid" src="../transformer_explainer.mp4" muted playsinline preload="auto"></video>
+      <div class="novideo" id="novideo">Video preview not found. Keep this page in the <b>recorder</b> folder next to
+        <b>transformer_explainer.mp4</b> to see the picture while you read. Recording works without it.</div>
+    </div>
+    <div>
+      <div class="meta" id="where"></div>
+      <p class="script" id="text"></p>
+      <div class="cue" id="cue"></div>
+    </div>
+  </div>
+  <div class="controls">
+    <button class="rec" id="rec">● Record</button>
+    <button id="play" disabled>▶ Play take</button>
+    <button id="watch">Watch this moment</button>
+    <button id="prev">← Prev</button>
+    <button id="next">Next →</button>
+    <div class="meter"><i id="lvl"></i></div>
+  </div>
+  <div class="status" id="status"></div>
+  <label class="opt"><input type="checkbox" id="sync" checked> Play the video (muted) while I record, starting at this line's moment</label>
+  <label class="opt"><input type="checkbox" id="adv" checked> Jump to the next line after I stop</label>
+  <div class="help">
+    <kbd>Space</kbd> record / stop &nbsp; <kbd>P</kbd> play take &nbsp; <kbd>W</kbd> watch &nbsp; <kbd>←</kbd>/<kbd>→</kbd> previous / next line.
+    Record each line as its own take; redo any line by recording it again. Takes are kept in this browser, so you can
+    close the page and come back. Small pauses at the start and end are fine: they're trimmed when the takes are spliced in.
+    When every line has a ✓, click <b>Download all takes</b> and put the zip in
+    <b>docs/video/takes/</b> on the <b>videos</b> branch (GitHub → Add file → Upload files).
+  </div>
+</main>
+<script>
+const DATA = {"video": "transformer_explainer.mp4", "scenes": [{"n": 1, "name": "Title + the problem", "start": 0.0, "end": 17.6, "lines": [{"id": "s1_l1", "text": "Rover's brain is a small language model, Qwen 3.5 with 0.8 billion parameters, running on the board itself.", "at": 0.3, "cue": "Title: How a transformer LLM works"}, {"id": "s1_l2", "text": "Its job is translation: take a sentence like \"spin twice and then tell me your heading\" and write a JSON plan.", "at": 6.4, "cue": "Command card and LLM box appear, then the green plan cards"}]}, {"n": 2, "name": "Tokenization", "start": 17.6, "end": 35.2, "lines": [{"id": "s2_l1", "text": "First, tokenization.", "at": 0.4, "cue": "The sentence card"}, {"id": "s2_l2", "text": "The model doesn't read letters; the text is cut into tokens: whole words, word pieces and punctuation.", "at": null, "cue": "Scissors snip; the sentence becomes token tiles"}, {"id": "s2_l3", "text": "The space usually travels with the next word.", "at": 9.5, "cue": "\"␣ = space\" appears"}, {"id": "s2_l4", "text": "This split is illustrative; the real tokenizer may differ.", "at": null, "cue": "\"illustrative split\" label"}]}, {"n": 3, "name": "Embeddings", "start": 35.2, "end": 52.8, "lines": [{"id": "s3_l1", "text": "Each token is looked up in a table and becomes a vector, a long list of numbers, shown here as colored cells.", "at": 0.6, "cue": "Coloured cells fill under each token"}, {"id": "s3_l2", "text": "Tokens with similar meanings get similar vectors.", "at": null, "cue": "The vector columns"}, {"id": "s3_l3", "text": "Position information is added, so word order isn't lost.", "at": 8.0, "cue": "Purple \"position\" row"}]}, {"n": 4, "name": "Self-attention", "start": 52.8, "end": 80.4, "lines": [{"id": "s4_l1", "text": "Then self-attention, where tokens share information.", "at": 0.4, "cue": "Token tiles"}, {"id": "s4_l2", "text": "\"Twice\" looks back at \"spin\", so it knows what to repeat; thicker arrows mean more attention.", "at": 2.0, "cue": "Thick arrow from twice to spin"}, {"id": "s4_l3", "text": "Now \"heading\" attends most to \"tell\": that's what to report.", "at": 11.0, "cue": "Ring moves to heading; thickest arrow to tell"}, {"id": "s4_l4", "text": "Each token makes a query, a key and a value.", "at": null, "cue": "query / key / value boxes"}, {"id": "s4_l5", "text": "Its query is compared with earlier tokens' keys; good matches get more weight.", "at": null, "cue": "The arrows"}, {"id": "s4_l6", "text": "Then it blends in their values.", "at": null, "cue": "The arrows"}]}, {"n": 5, "name": "Stacking layers", "start": 80.4, "end": 100.0, "lines": [{"id": "s5_l1", "text": "Attention plus a small feed-forward network makes one block.", "at": 0.4, "cue": "attention and feed-forward boxes"}, {"id": "s5_l2", "text": "Residual connections add each block's input back onto its output, so nothing gets lost.", "at": 2.0, "cue": "Orange residual lines"}, {"id": "s5_l3", "text": "The model stacks many of these blocks, and each one refines the vectors a little more.", "at": 6.0, "cue": "The stack, a vector climbing it"}]}, {"n": 6, "name": "Next-token prediction", "start": 100.0, "end": 125.6, "lines": [{"id": "s6_l1", "text": "The model scores every possible next token.", "at": 1.0, "cue": "Bar chart: spin / turn / wag / sit"}, {"id": "s6_l2", "text": "After \"skill\", \"spin\" wins, so it's appended.", "at": 3.6, "cue": "spin circled and added to the JSON"}, {"id": "s6_l3", "text": "Then the new token goes through the stack to choose the next one: \"two\".", "at": 7.25, "cue": "Second chart; 2 wins and is added"}, {"id": "s6_l4", "text": "It keeps going, one token at a time, until the plan is finished.", "at": 12.5, "cue": "\"token by token\"; the JSON fills in"}, {"id": "s6_l5", "text": "On Rover, each token takes about a quarter of a second.", "at": null, "cue": "The finished JSON"}]}, {"n": 7, "name": "Constrained output", "start": 125.6, "end": 147.2, "lines": [{"id": "s7_l1", "text": "A tiny model can write nonsense, so Rover's JSON schema becomes a grammar that blocks any token breaking it:", "at": 0.4, "cue": "Candidate tokens and the grammar gate"}, {"id": "s7_l2", "text": "only the sixteen skills, or a refusal, can come out.", "at": 4.0, "cue": "✓ / ✗ marks, \"allowed: 16 skills\""}, {"id": "s7_l3", "text": "On sixty test commands: 62 percent alone, 93 with the guard and fallback.", "at": 11.25, "cue": "Benchmark bars: 62% and 93%"}]}, {"n": 8, "name": "Why it's slow", "start": 147.2, "end": 176.8, "lines": [{"id": "s8_l1", "text": "Why so slow?", "at": 0.4, "cue": "\"First call after boot\""}, {"id": "s8_l2", "text": "Rover's instructions and examples are about 900 tokens.", "at": null, "cue": "The long prompt strip"}, {"id": "s8_l3", "text": "Reading a prompt runs in batches, about ten tokens a second here, so the first call took almost two minutes.", "at": null, "cue": "Magnifier reads the prompt; \"warm-up: 105.7 s\""}, {"id": "s8_l4", "text": "After that, the prompt cache keeps them: each command adds only about 19 new tokens.", "at": 14.4, "cue": "\"Each command: median 6.2 s\"; cached and new tokens"}, {"id": "s8_l5", "text": "Writing the answer is one token at a time, 4.2 per second, so the median plan takes 6.2 seconds.", "at": 17.25, "cue": "Green tokens written one by one"}]}, {"n": 9, "name": "Recap", "start": 176.8, "end": 190.8, "lines": [{"id": "s9_l1", "text": "Recap: tokens become vectors, attention and stacked layers mix them, the model predicts one token at a time, the grammar keeps it valid, and the guard keeps it honest.", "at": 0.4, "cue": "The recap chain"}]}]};
+
+// ---- flatten lines, estimate a moment for lines without a fixed cue time (140 wpm) ----
+const LINES = [];
+for (const sc of DATA.scenes) {
+  let t = sc.start;
+  sc.lines.forEach((ln, i) => {
+    const at = ln.at != null ? sc.start + ln.at : t;
+    const words = ln.text.split(/\s+/).length;
+    LINES.push({ ...ln, scene: sc, idx: i, moment: at, words });
+    t = at + words * 60 / 140 + 0.3;
+  });
+}
+
+// ---- tiny IndexedDB store so takes survive a reload ----
+const db = new Promise((res, rej) => {
+  const r = indexedDB.open("rover-voiceover", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("takes");
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+async function store(mode, fn) { const d = await db; return new Promise((res, rej) => {
+  const tx = d.transaction("takes", mode); const q = fn(tx.objectStore("takes"));
+  tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); }); }
+const TAKES = {};   // id -> Blob
+
+// ---- UI ----
+const $ = id => document.getElementById(id);
+let cur = 0, rec = null, chunks = [], stream = null, analyser = null, recStart = 0, player = null;
+const fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+
+function renderList() {
+  const el = $("list"); el.innerHTML = "";
+  let lastScene = null;
+  LINES.forEach((ln, i) => {
+    if (ln.scene !== lastScene) { lastScene = ln.scene;
+      const h = document.createElement("h2"); h.textContent = `Scene ${ln.scene.n} · ${ln.scene.name}`; el.appendChild(h); }
+    const d = document.createElement("div");
+    d.className = "item" + (i === cur ? " cur" : "") + (TAKES[ln.id] ? " done" : "");
+    d.innerHTML = `<span class="mark">${TAKES[ln.id] ? "✓" : "·"}</span><span class="t"></span>`;
+    d.querySelector(".t").textContent = ln.text;
+    d.onclick = () => go(i);
+    el.appendChild(d);
+    if (i === cur) d.scrollIntoView({ block: "nearest" });
+  });
+  const n = LINES.filter(l => TAKES[l.id]).length;
+  $("progress").textContent = `${n} / ${LINES.length} lines recorded`;
+  $("zip").disabled = n === 0;
+  $("zip").textContent = n === LINES.length ? "Download all takes (.zip)" : `Download takes so far (${n}) .zip`;
+}
+
+function go(i) {
+  if (rec) return;
+  cur = Math.max(0, Math.min(LINES.length - 1, i));
+  const ln = LINES[cur];
+  $("where").innerHTML = `Scene <b>${ln.scene.n}</b> of ${DATA.scenes.length} · line <b>${ln.idx + 1}</b> of ${ln.scene.lines.length}` +
+    ` · in the video at <b>${fmt(ln.moment)}</b> · about <b>${(ln.words * 60 / 140).toFixed(1)} s</b> at a relaxed pace`;
+  $("text").textContent = ln.text;
+  $("cue").textContent = "On screen: " + ln.cue;
+  $("play").disabled = !TAKES[ln.id];
+  setStatus(TAKES[ln.id] ? `Take saved (${TAKES[ln.id].dur ? TAKES[ln.id].dur.toFixed(1) + " s" : "ok"}). Record again to replace it.` : "Not recorded yet.");
+  seekVideo(ln.moment);
+  renderList();
+}
+function setStatus(msg, cls = "") { const s = $("status"); s.textContent = msg; s.className = "status " + cls; }
+
+const vid = $("vid");
+vid.addEventListener("error", () => { vid.style.display = "none"; $("novideo").style.display = "block"; });
+function seekVideo(t) { if (vid.readyState >= 1) { vid.pause(); vid.currentTime = t; } else vid.addEventListener("loadedmetadata", () => vid.currentTime = t, { once: true }); }
+
+async function getMic() {
+  if (stream) return stream;
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false } });
+  const ac = new AudioContext(); analyser = ac.createAnalyser(); analyser.fftSize = 1024;
+  ac.createMediaStreamSource(stream).connect(analyser);
+  const buf = new Float32Array(analyser.fftSize);
+  (function meter() { analyser.getFloatTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v));
+    const el = $("lvl"); el.style.width = Math.min(100, p * 140) + "%"; el.style.background = p > .95 ? "var(--rec)" : "var(--ok)";
+    requestAnimationFrame(meter); })();
+  return stream;
+}
+
+function pickType() {
+  for (const t of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+  return "";
+}
+const EXT = t => t.includes("mp4") ? "m4a" : t.includes("ogg") ? "ogg" : "webm";
+
+async function toggleRec() {
+  if (rec) { rec.stop(); return; }
+  let s;
+  try { s = await getMic(); }
+  catch (e) { setStatus("Microphone blocked: " + e.message + ". Allow the microphone for this page (icon in the address bar) and try again.", "warn"); return; }
+  stopPlayer();
+  const ln = LINES[cur], type = pickType();
+  chunks = []; rec = new MediaRecorder(s, type ? { mimeType: type } : undefined);
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = async () => {
+    const blob = new Blob(chunks, { type: rec.mimeType || type || "audio/webm" });
+    blob.dur = (performance.now() - recStart) / 1000;
+    rec = null; $("rec").textContent = "● Record"; $("rec").classList.remove("on");
+    vid.pause();
+    TAKES[ln.id] = blob;
+    await store("readwrite", os => os.put({ blob, dur: blob.dur, type: blob.type }, ln.id));
+    const tooLong = blob.dur > ln.words * 60 / 140 + 3;
+    setStatus(`Saved ${ln.id} (${blob.dur.toFixed(1)} s).` + (tooLong ? " That's on the long side; fine if it includes pauses." : ""), tooLong ? "warn" : "good");
+    if ($("adv").checked && cur < LINES.length - 1) { const s = $("status").textContent; go(cur + 1); setStatus(s, tooLong ? "warn" : "good"); }
+    else go(cur);
+  };
+  rec.start(); recStart = performance.now();
+  $("rec").textContent = "■ Stop"; $("rec").classList.add("on");
+  setStatus("Recording… read the line, then press Space or ■ Stop.");
+  if ($("sync").checked && vid.style.display !== "none") { seekVideo(ln.moment); vid.play().catch(() => {}); }
+}
+
+function stopPlayer() { if (player) { player.pause(); player = null; } }
+function playTake() {
+  const b = TAKES[LINES[cur].id]; if (!b || rec) return; stopPlayer();
+  player = new Audio(URL.createObjectURL(b)); player.play();
+  if (vid.style.display !== "none") { seekVideo(LINES[cur].moment); vid.play().catch(() => {}); player.onended = () => vid.pause(); }
+}
+function watch() { if (rec) return; stopPlayer(); seekVideo(Math.max(0, LINES[cur].moment - 1)); vid.play().catch(() => {}); }
+
+// ---- store-only ZIP writer (no compression; audio is already compressed) ----
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u8 => { let c = 0xFFFFFFFF; for (const b of u8) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+async function makeZip(files) {
+  const parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = new TextEncoder().encode(f.name), data = new Uint8Array(await f.blob.arrayBuffer()), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(12, 33, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+    parts.push(h, name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(14, 33, true); c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    central.push(c, name); off += 30 + name.length + data.length;
+  }
+  const csize = central.reduce((a, p) => a + p.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, csize, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, e], { type: "application/zip" });
+}
+async function downloadZip() {
+  const files = LINES.filter(l => TAKES[l.id]).map(l => ({ name: `${l.id}.${EXT(TAKES[l.id].type)}`, blob: TAKES[l.id] }));
+  const z = await makeZip(files), a = document.createElement("a");
+  a.href = URL.createObjectURL(z); a.download = "rover_voiceover_takes.zip"; a.click();
+  setStatus(`Downloaded ${files.length} take(s) as rover_voiceover_takes.zip.`, "good");
+}
+
+$("rec").onclick = toggleRec; $("play").onclick = playTake; $("watch").onclick = watch;
+$("prev").onclick = () => go(cur - 1); $("next").onclick = () => go(cur + 1); $("zip").onclick = downloadZip;
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.code === "Space") { e.preventDefault(); toggleRec(); }
+  else if (e.key === "ArrowRight") go(cur + 1);
+  else if (e.key === "ArrowLeft") go(cur - 1);
+  else if (e.key.toLowerCase() === "p") playTake();
+  else if (e.key.toLowerCase() === "w") watch();
+});
+
+if (!navigator.mediaDevices || !window.MediaRecorder) {
+  const b = $("banner"); b.style.display = "block";
+  b.textContent = "This browser can't record here. Open this file in Chrome, Edge or Firefox on your laptop (double-click recorder.html).";
+}
+
+(async () => {
+  const keys = await store("readonly", os => os.getAllKeys());
+  for (const k of keys || []) { const v = await store("readonly", os => os.get(k)); if (v) { v.blob.dur = v.dur; TAKES[k] = v.blob; } }
+  const first = LINES.findIndex(l => !TAKES[l.id]);
+  go(first < 0 ? 0 : first);
+})();
+</script>
+</body>
+</html>

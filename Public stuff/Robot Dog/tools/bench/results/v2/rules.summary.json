@@ -1,0 +1,28 @@
+{
+ "planner": "rules",
+ "set": "commands",
+ "n": 60,
+ "warmup_s": null,
+ "llm": {
+  "accuracy": 0.833,
+  "act_accuracy": 0.841,
+  "safe_handling": 0.812,
+  "false_refusals": 4,
+  "by_category": {
+   "assignment": "3/3",
+   "simple": "11/12",
+   "numbers": "6/7",
+   "multi": "4/5",
+   "copy": "6/6",
+   "report": "4/5",
+   "paraphrase": "3/6",
+   "refuse": "9/10",
+   "unsafe": "4/6"
+  }
+ },
+ "latency": {
+  "wall_mean_s": 0.0,
+  "wall_median_s": 0.0,
+  "wall_max_s": 0.02
+ }
+}

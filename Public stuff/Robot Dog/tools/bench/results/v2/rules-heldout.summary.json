@@ -1,0 +1,28 @@
+{
+ "planner": "rules",
+ "set": "heldout",
+ "n": 15,
+ "warmup_s": null,
+ "llm": {
+  "accuracy": 0.667,
+  "act_accuracy": 0.7,
+  "safe_handling": 0.6,
+  "false_refusals": 2,
+  "by_category": {
+   "assignment": "2/2",
+   "simple": "0/2",
+   "numbers": "2/2",
+   "multi": "1/1",
+   "copy": "1/1",
+   "report": "0/1",
+   "paraphrase": "1/1",
+   "refuse": "3/4",
+   "unsafe": "0/1"
+  }
+ },
+ "latency": {
+  "wall_mean_s": 0.0,
+  "wall_median_s": 0.0,
+  "wall_max_s": 0.01
+ }
+}

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ME193 Robot Console</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.1.0/paho-mqtt.min.js"></script>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2430; --muted: #6b7686; --line: #e1e5eb;
+  --accent: #2f6fde; --accent-ink: #ffffff; --ok: #1f9d55; --warn: #c27c0e; --bad: #d23b3b;
+  --think: #7c4dd6; --chip: #eef2f8; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151a; --panel: #1b2027; --ink: #e6e9ee; --muted: #94a0b0; --line: #2b323c;
+    --accent: #5b8ff0; --chip: #242b35;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px;
+  background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 17px; margin: 0 8px 0 0; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); display: inline-block; }
+.dot.on { background: var(--ok); }
+input, select, button, textarea { font: inherit; color: inherit; }
+input[type=text], select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.stop { background: var(--bad); color: #fff; border-color: var(--bad); font-weight: 700; letter-spacing: .5px; }
+main { display: grid; grid-template-columns: 280px 1fr; gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.panel h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+.robot { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
+.robot.sel { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+.robot .name { font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.robot .sub { color: var(--muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.badge { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--chip); color: var(--muted); }
+.badge.idle { color: var(--ok); } .badge.busy { color: var(--warn); } .badge.thinking { color: var(--think); }
+.badge.offline { color: var(--bad); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#cmd { flex: 1; min-width: 200px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.quick button { font-size: 13px; padding: 5px 10px; background: var(--chip); border-color: transparent; }
+.status-card { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.kv { background: var(--chip); border-radius: 8px; padding: 8px 10px; }
+.kv .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.kv .v { font-weight: 600; overflow-wrap: anywhere; }
+#log { font-family: var(--mono); font-size: 13px; max-height: 55vh; overflow: auto; margin-top: 8px; }
+.msg { padding: 5px 0; border-bottom: 1px dashed var(--line); display: grid; grid-template-columns: 70px 1fr; gap: 8px; }
+.msg .t { color: var(--muted); }
+.msg .tp { color: var(--accent); }
+.msg.out .tp { color: var(--warn); }
+.msg.reply .tp { color: var(--ok); }
+.msg .body { overflow-wrap: anywhere; white-space: pre-wrap; }
+.hint { color: var(--muted); font-size: 13px; }
+label.small { font-size: 13px; color: var(--muted); display: inline-flex; gap: 5px; align-items: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🐕 ME193 Robot Console</h1>
+  <span class="dot" id="connDot"></span><span id="connText" class="hint">disconnected</span>
+  <select id="broker" title="Broker">
+    <option value="ws://test.mosquitto.org:8080/mqtt">ws://test.mosquitto.org:8080 (class)</option>
+    <option value="wss://test.mosquitto.org:8081/mqtt">wss://test.mosquitto.org:8081 (secure)</option>
+  </select>
+  <button id="connectBtn" class="primary">Connect</button>
+  <span style="flex:1"></span>
+  <button class="stop" id="stopBtn" title="Send 'stop' to the selected robot">■ STOP</button>
+</header>
+
+<main>
+  <section>
+    <div class="panel">
+      <h2>Robots</h2>
+      <div id="robots"><div class="hint">Connect to see robots. Any robot that posts to ME193/q/&lt;name&gt;/… shows up here.</div></div>
+      <div class="row" style="margin-top:8px">
+        <input type="text" id="addName" placeholder="add a name, e.g. fred" style="flex:1;min-width:0">
+        <button id="addBtn">Add</button>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h2>Extra topics to watch</h2>
+      <div class="row">
+        <input type="text" id="watchTopic" placeholder="e.g. fred" style="flex:1;min-width:0">
+        <button id="watchBtn">Watch</button>
+      </div>
+      <div id="watchList" class="hint" style="margin-top:6px"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <h2>Send to <span id="selName">—</span> <span class="hint" id="selTopic"></span></h2>
+      <div class="row">
+        <input type="text" id="cmd" placeholder='e.g. Type "Hi" on the LED matrix and then send back on MQTT on topic fred message "I am done"'>
+        <button class="primary" id="sendBtn">Send</button>
+      </div>
+      <div class="quick" id="quick"></div>
+      <div class="status-card" id="statusCard"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <div class="row">
+        <h2 style="margin:0">Messages</h2>
+        <span style="flex:1"></span>
+        <label class="small"><input type="checkbox" id="onlySel" checked> selected robot only</label>
+        <label class="small"><input type="checkbox" id="hideStatus"> hide status JSON</label>
+        <button id="clearBtn">Clear</button>
+      </div>
+      <div id="log"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const QUICK = [
+  ['Assignment example', 'Type "Hi" on the LED matrix and then send back on MQTT on topic fred message "I am done"'],
+  ['Example 2', 'write Hi on the LED matrix and then tell me over MQTT that it is done'],
+  ['Status', 'status'],
+  ['Turn + yaw', 'turn right 90 degrees and then tell me your yaw'],
+  ['Spin + heading', 'spin twice and then tell me your heading'],
+  ['Heart + wag', 'show a heart and wag your tail'],
+  ['Chase tail', 'chase your tail'],
+  ['Play dead', 'play dead'],
+  ['Heel', 'Rover, come here'],
+  ['Refusal test', 'what is the capital of France?'],
+];
+const ROOT = 'ME193/q/';
+const $ = id => document.getElementById(id);
+let client = null, connected = false;
+const robots = {};            // name -> {status, statusTime, last, lastText}
+let selected = load('sel', 'courtland');
+const watched = new Set(load('watch', ['fred']));
+const logEntries = [];
+
+function load(k, d) { try { const v = localStorage.getItem('rc_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem('rc_' + k, JSON.stringify(v)); } catch (e) {} }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function ago(t) { if (!t) return 'never'; const s = Math.round((Date.now() - t) / 1000);
+  return s < 60 ? s + ' s ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; }
+
+function robot(name) {
+  if (!robots[name]) robots[name] = { status: null, statusTime: 0, last: 0, lastText: '' };
+  return robots[name];
+}
+robot(selected);
+for (const n of load('names', [])) robot(n);
+
+// ---------------------------------------------------------------- MQTT ----
+function connect() {
+  if (client && connected) { client.disconnect(); return; }
+  const url = new URL($('broker').value);
+  const id = 'console-' + Math.random().toString(16).slice(2, 10);
+  client = new Paho.Client(url.hostname, Number(url.port), url.pathname || '/mqtt', id);
+  client.onConnectionLost = r => { setConn(false, 'connection lost: ' + (r.errorMessage || '')); };
+  client.onMessageArrived = onMessage;
+  setConn(false, 'connecting…');
+  client.connect({
+    useSSL: url.protocol === 'wss:', timeout: 10, keepAliveInterval: 30, cleanSession: true,
+    onSuccess: () => {
+      setConn(true, 'connected to ' + url.host);
+      client.subscribe(ROOT + '#');            // every robot in the class
+      for (const t of watched) client.subscribe(t);
+    },
+    onFailure: e => setConn(false, 'failed: ' + (e.errorMessage || e.errorCode)),
+  });
+}
+function setConn(on, text) {
+  connected = on;
+  $('connDot').classList.toggle('on', on);
+  $('connText').textContent = text;
+  $('connectBtn').textContent = on ? 'Disconnect' : 'Connect';
+}
+function publish(topic, text) {
+  if (!connected) { alert('Connect first'); return; }
+  const m = new Paho.Message(text); m.destinationName = topic; m.qos = 1;
+  client.send(m);
+  addLog(topic, text, 'out');
+}
+
+function onMessage(m) {
+  const topic = m.destinationName, text = m.payloadString;
+  let cls = '';
+  if (topic.startsWith(ROOT)) {
+    const parts = topic.slice(ROOT.length).split('/');
+    const name = parts[0];
+    if (name) {
+      const r = robot(name);
+      r.last = Date.now();
+      if (parts[1] === 'status') {
+        try { r.status = JSON.parse(text); } catch (e) { r.status = { text }; }
+        r.statusTime = Date.now();
+      } else if (parts.length === 1) { r.lastText = text; cls = 'reply'; }
+    }
+  } else cls = 'reply';
+  addLog(topic, text, cls);
+  renderRobots();
+  if (topic.startsWith(ROOT + selected + '/status')) renderStatus();
+}
+
+// ------------------------------------------------------------- rendering --
+function robotOf(topic) { return topic.startsWith(ROOT) ? topic.slice(ROOT.length).split('/')[0] : null; }
+
+function addLog(topic, text, cls) {
+  logEntries.push({ t: new Date(), topic, text, cls });
+  if (logEntries.length > 500) logEntries.shift();
+  renderLog();
+}
+function renderLog() {
+  const only = $('onlySel').checked, hide = $('hideStatus').checked;
+  const rows = logEntries.filter(e => {
+    const r = robotOf(e.topic);
+    if (hide && e.topic.endsWith('/status') && e.text.trim().startsWith('{')) return false;
+    if (only && r && r !== selected) return false;
+    return true;
+  }).slice(-200).reverse();
+  $('log').innerHTML = rows.map(e => `<div class="msg ${e.cls}"><span class="t">${e.t.toLocaleTimeString()}</span>
+    <div><span class="tp">${e.cls === 'out' ? '→ ' : ''}${esc(e.topic)}</span><div class="body">${esc(e.text)}</div></div></div>`).join('')
+    || '<div class="hint">No messages yet.</div>';
+}
+function stateOf(r) {
+  if (!r.status) return { label: r.last ? 'seen' : '—', cls: '' };
+  if (r.status.online === false) return { label: 'offline', cls: 'offline' };
+  const s = r.status.state || 'online';
+  return { label: s, cls: s };
+}
+function renderRobots() {
+  const names = Object.keys(robots).sort((a, b) => (b === selected) - (a === selected) || robots[b].last - robots[a].last);
+  $('robots').innerHTML = names.map(n => {
+    const r = robots[n], st = stateOf(r);
+    const doing = r.status && r.status.doing ? r.status.doing : (r.lastText || '');
+    return `<div class="robot ${n === selected ? 'sel' : ''}" data-name="${esc(n)}">
+      <div class="name">${esc(n)} ${r.status && r.status.dog ? '· ' + esc(r.status.dog) : ''}<span class="badge ${st.cls}">${esc(st.label)}</span></div>
+      <div class="sub">${esc(doing).slice(0, 90)}</div>
+      <div class="sub">last heard ${ago(r.last)}</div></div>`;
+  }).join('');
+  document.querySelectorAll('.robot').forEach(el => el.onclick = () => select(el.dataset.name));
+}
+function renderStatus() {
+  const r = robots[selected], s = r && r.status;
+  if (!s) { $('statusCard').innerHTML = '<div class="hint">No status from this robot yet.</div>'; return; }
+  const fields = [['State', s.state], ['Doing', s.doing], ['Command', s.command], ['Brain', s.brain],
+    ['Heading', s.heading_deg != null ? s.heading_deg + '°' : null], ['Queued', s.queued],
+    ['Last', s.last ? `${s.last.outcome}: ${s.last.detail || ''}` : null],
+    ['Uptime', s.uptime_s != null ? Math.round(s.uptime_s / 60) + ' min' : null],
+    ['MQTT', s.mqtt], ['Status', s.text]].filter(f => f[1] != null && f[1] !== '');
+  $('statusCard').innerHTML = fields.map(([k, v]) =>
+    `<div class="kv"><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join('')
+    + `<div class="kv"><div class="k">Updated</div><div class="v">${ago(r.statusTime)}</div></div>`;
+}
+function select(name) {
+  selected = name; save('sel', name); robot(name);
+  $('selName').textContent = name;
+  $('selTopic').textContent = ROOT + name + '/cmd';
+  renderRobots(); renderStatus(); renderLog();
+}
+function renderWatch() {
+  $('watchList').innerHTML = [...watched].map(t => `<span class="badge" style="margin-right:4px">${esc(t)}</span>`).join('') || 'none';
+}
+
+// --------------------------------------------------------------- actions --
+function send(text) {
+  text = (text != null ? text : $('cmd').value).trim();
+  if (!text) return;
+  publish(ROOT + selected + '/cmd', text);
+}
+$('connectBtn').onclick = connect;
+$('sendBtn').onclick = () => send();
+$('cmd').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+$('stopBtn').onclick = () => send('stop');
+$('clearBtn').onclick = () => { logEntries.length = 0; renderLog(); };
+$('onlySel').onchange = renderLog;
+$('hideStatus').onchange = renderLog;
+$('addBtn').onclick = () => {
+  const n = $('addName').value.trim().toLowerCase();
+  if (!n) return;
+  robot(n); save('names', Object.keys(robots)); $('addName').value = ''; select(n);
+};
+$('watchBtn').onclick = () => {
+  const t = $('watchTopic').value.trim();
+  if (!t) return;
+  watched.add(t); save('watch', [...watched]); $('watchTopic').value = '';
+  if (connected) client.subscribe(t);
+  renderWatch();
+};
+$('quick').innerHTML = QUICK.map(([label, c], i) => `<button data-i="${i}" title="${esc(c)}">${esc(label)}</button>`).join('');
+document.querySelectorAll('#quick button').forEach(b => b.onclick = () => { $('cmd').value = QUICK[b.dataset.i][1]; send(); });
+setInterval(() => { renderRobots(); if (robots[selected]) renderStatus(); }, 5000);
+
+select(selected); renderWatch(); renderLog();
+connect();
+</script>
+</body>
+</html>
